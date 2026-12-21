@@ -11,3 +11,5 @@ coverage
 google-stitch-design
 tests
 scripts
+pnpm-workspace.yaml
+web/pnpm-workspace.yaml
