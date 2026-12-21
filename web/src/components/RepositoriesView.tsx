@@ -5,6 +5,8 @@ import { apiFetch, type RepoDependencyItem, type RepoItem } from '../api';
 export function RepositoriesView() {
   const [repos, setRepos] = useState<RepoItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [selectedRepo, setSelectedRepo] = useState<RepoItem | null>(null);
   const [deps, setDeps] = useState<RepoDependencyItem[]>([]);
@@ -49,23 +51,31 @@ export function RepositoriesView() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    await apiFetch('/admin/api/repos', {
-      method: 'POST',
-      body: JSON.stringify({
-        fullName: form.fullName.trim(),
-        provider: form.provider,
-        installationId: form.installationId.trim() || null,
-        token: form.token.trim() || undefined,
-        watchedBranches: form.watchedBranches.split(',').map((s) => s.trim()).filter(Boolean),
-        ignoredPaths: form.ignoredPaths.split(',').map((s) => s.trim()).filter(Boolean),
-        policyInstructions: form.policyInstructions,
-        requireLinkedIssue: form.requireLinkedIssue,
-        defaultModelProfile: form.defaultModelProfile,
-      }),
-    });
-    setShowAdd(false);
-    setForm({ ...form, fullName: '', installationId: '', token: '', policyInstructions: '' });
-    await load();
+    setError(null);
+    setSaving(true);
+    try {
+      await apiFetch('/admin/api/repos', {
+        method: 'POST',
+        body: JSON.stringify({
+          fullName: form.fullName.trim(),
+          provider: form.provider,
+          installationId: form.installationId.trim() || null,
+          token: form.token.trim() || undefined,
+          watchedBranches: form.watchedBranches.split(',').map((s) => s.trim()).filter(Boolean),
+          ignoredPaths: form.ignoredPaths.split(',').map((s) => s.trim()).filter(Boolean),
+          policyInstructions: form.policyInstructions,
+          requireLinkedIssue: form.requireLinkedIssue,
+          defaultModelProfile: form.defaultModelProfile,
+        }),
+      });
+      setShowAdd(false);
+      setForm({ ...form, fullName: '', installationId: '', token: '', policyInstructions: '' });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save repository');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleAddDep = async (e: React.FormEvent) => {
@@ -113,6 +123,11 @@ export function RepositoriesView() {
           onSubmit={(e) => void handleCreate(e)}
           className="shadow-card space-y-4 rounded-lg border border-[#E2E8F0] bg-white p-5 dark:border-[#1E293B] dark:bg-[#111827]"
         >
+          {error && (
+            <div className="rounded-md border border-[#F98080] bg-[#FDE8E8] px-3 py-2 text-[13px] text-[#9B1C1C] dark:border-[#DC2626] dark:bg-[#7F1D1D]/40 dark:text-[#FECACA]">
+              {error}
+            </div>
+          )}
           <div className="grid gap-4 md:grid-cols-2">
             <div>
               <label className="mb-1 block text-[12px] font-medium text-[#475569] dark:text-[#94A3B8]">
@@ -206,9 +221,10 @@ export function RepositoriesView() {
             </button>
             <button
               type="submit"
-              className="rounded-md bg-[#2563EB] px-4 py-1.5 text-[13px] font-medium text-white hover:bg-[#1D4ED8]"
+              disabled={saving}
+              className="rounded-md bg-[#2563EB] px-4 py-1.5 text-[13px] font-medium text-white hover:bg-[#1D4ED8] disabled:opacity-50"
             >
-              Save Repository
+              {saving ? 'Saving...' : 'Save Repository'}
             </button>
           </div>
         </form>
