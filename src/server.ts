@@ -52,7 +52,6 @@ export async function buildApp() {
     await app.register(fastifyStatic, {
       root: webDistDir,
       prefix: '/admin/',
-      decorateReply: false,
     });
 
     app.get('/', async (_req, reply) => reply.redirect('/admin/reviews'));
