@@ -1,0 +1,52 @@
+name: pr-review-bot
+
+networks:
+  shared-network:
+    external: true
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: pr-review-bot-api
+    restart: unless-stopped
+    env_file: .env
+    command: ["node", "dist/server.js"]
+    ports:
+      - "127.0.0.1:3005:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '1.0'
+        reservations:
+          memory: 128M
+    networks:
+      shared-network:
+        aliases:
+          - pr-review-bot-api
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: pr-review-bot-worker
+    restart: unless-stopped
+    env_file: .env
+    command: ["node", "dist/worker/index.js"]
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '1.0'
+        reservations:
+          memory: 128M
+    networks:
+      - shared-network
