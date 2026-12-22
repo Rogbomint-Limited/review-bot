@@ -159,7 +159,7 @@ export function ReviewsView() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search repo, PR #, author..."
-          className="w-64 rounded-md border border-[#E2E8F0] bg-white px-3 py-1.5 text-[13px] text-[#0F172A] placeholder:text-[#64748B] focus:border-[#2563EB] focus:outline-none dark:border-[#334155] dark:bg-[#111827] dark:text-[#F1F5F9]"
+          className="w-full rounded-md border border-[#E2E8F0] bg-white px-3 py-1.5 text-[13px] text-[#0F172A] placeholder:text-[#64748B] focus:border-[#2563EB] focus:outline-none sm:w-64 dark:border-[#334155] dark:bg-[#111827] dark:text-[#F1F5F9]"
         />
       </div>
 
@@ -251,7 +251,7 @@ export function ReviewsView() {
             className="shadow-drawer flex h-full w-full max-w-[480px] flex-col border-l border-[#E2E8F0] bg-white dark:border-[#1E293B] dark:bg-[#111827]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between border-b border-[#E2E8F0] p-5 dark:border-[#1E293B]">
+            <div className="flex items-start justify-between border-b border-[#E2E8F0] p-4 sm:p-5 dark:border-[#1E293B]">
               <div className="min-w-0 pr-3">
                 <div className="flex items-center gap-2 font-mono text-[12px] text-[#475569] dark:text-[#94A3B8]">
                   <span>
@@ -281,7 +281,7 @@ export function ReviewsView() {
               </button>
             </div>
 
-            <div className="flex-1 space-y-5 overflow-y-auto p-5">
+            <div className="flex-1 space-y-5 overflow-y-auto p-4 sm:p-5">
               <div className="flex flex-wrap gap-2">
                 <button
                   disabled={busy}

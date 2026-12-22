@@ -34,16 +34,16 @@ export function AuditLogView() {
             Immutable trail of reviews, KB changes, overrides, and webhook deliveries ({total} total).
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex w-full items-center gap-2 sm:w-auto">
           <input
             value={actionFilter}
             onChange={(e) => setActionFilter(e.target.value)}
             placeholder="Filter by action (e.g. review.published)"
-            className="w-64 rounded-md border border-[#E2E8F0] bg-white px-3 py-1.5 font-mono text-[12px] dark:border-[#334155] dark:bg-[#111827]"
+            className="w-full rounded-md border border-[#E2E8F0] bg-white px-3 py-1.5 font-mono text-[12px] sm:w-64 dark:border-[#334155] dark:bg-[#111827]"
           />
           <button
             onClick={() => void load(actionFilter)}
-            className="rounded-md bg-[#2563EB] px-3 py-1.5 text-[12px] font-medium text-white hover:bg-[#1D4ED8]"
+            className="shrink-0 rounded-md bg-[#2563EB] px-3 py-1.5 text-[12px] font-medium text-white hover:bg-[#1D4ED8]"
           >
             Apply
           </button>
@@ -51,6 +51,7 @@ export function AuditLogView() {
       </div>
 
       <div className="shadow-card overflow-hidden rounded-lg border border-[#E2E8F0] bg-white dark:border-[#1E293B] dark:bg-[#111827]">
+        <div className="overflow-x-auto">
         <table className="w-full text-left text-[13px]">
           <thead className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[12px] font-medium text-[#475569] dark:border-[#1E293B] dark:bg-[#0F172A] dark:text-[#94A3B8]">
             <tr>
@@ -93,6 +94,7 @@ export function AuditLogView() {
             ))}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   );

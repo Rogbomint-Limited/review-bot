@@ -5,8 +5,10 @@ import {
   GitPullRequest,
   History,
   LogOut,
+  Menu,
   Moon,
   Sun,
+  X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { apiFetch, type AdminUser, type AuthProviders } from './api';
@@ -33,6 +35,7 @@ export default function App() {
   const [providers, setProviders] = useState<AuthProviders | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [tab, setTab] = useState<Tab>(getInitialTab);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [dark, setDark] = useState(() => localStorage.getItem('pr-bot-theme') === 'dark');
 
   useEffect(() => {
@@ -62,6 +65,7 @@ export default function App() {
 
   const navigate = (next: Tab) => {
     setTab(next);
+    setMobileMenuOpen(false);
     window.history.pushState({}, '', `/admin/${next}`);
   };
 
@@ -92,14 +96,52 @@ export default function App() {
   ];
 
   return (
-    <div className="flex min-h-screen bg-[#F8FAFC] text-[#0F172A] dark:bg-[#0B0F17] dark:text-[#F1F5F9]">
-      {/* Persistent 224px Left Sidebar */}
-      <aside className="flex w-[224px] shrink-0 flex-col border-r border-[#E2E8F0] bg-white dark:border-[#1E293B] dark:bg-[#111827]">
-        <div className="flex items-center gap-2.5 border-b border-[#E2E8F0] px-4 py-4 dark:border-[#1E293B]">
+    <div className="flex min-h-screen flex-col bg-[#F8FAFC] text-[#0F172A] md:flex-row dark:bg-[#0B0F17] dark:text-[#F1F5F9]">
+      {/* Mobile Top Header */}
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#E2E8F0] bg-white px-4 py-3 md:hidden dark:border-[#1E293B] dark:bg-[#111827]">
+        <div className="flex items-center gap-2.5">
           <div className="flex h-7 w-7 items-center justify-center rounded-md bg-[#2563EB] text-white">
             <GitPullRequest className="h-4 w-4" />
           </div>
           <span className="text-[14px] font-semibold tracking-tight">PR Review Bot</span>
+        </div>
+        <button
+          onClick={() => setMobileMenuOpen((v) => !v)}
+          aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          className="rounded-md p-1.5 text-[#475569] hover:bg-[#F1F5F9] dark:text-[#94A3B8] dark:hover:bg-[#1E293B]"
+        >
+          {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+        </button>
+      </header>
+
+      {/* Mobile Backdrop */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/30 md:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      )}
+
+      {/* Persistent 224px Left Sidebar (Slide-over on mobile) */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 flex w-[224px] shrink-0 flex-col border-r border-[#E2E8F0] bg-white transition-transform duration-200 md:static md:translate-x-0 dark:border-[#1E293B] dark:bg-[#111827] ${
+          mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <div className="flex items-center justify-between border-b border-[#E2E8F0] px-4 py-4 dark:border-[#1E293B]">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-[#2563EB] text-white">
+              <GitPullRequest className="h-4 w-4" />
+            </div>
+            <span className="text-[14px] font-semibold tracking-tight">PR Review Bot</span>
+          </div>
+          <button
+            onClick={() => setMobileMenuOpen(false)}
+            aria-label="Close navigation menu"
+            className="rounded p-1 text-[#64748B] hover:bg-[#F1F5F9] md:hidden dark:hover:bg-[#1E293B]"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
 
         <nav className="flex-1 space-y-1 p-3">
@@ -151,7 +193,7 @@ export default function App() {
       </aside>
 
       {/* Main Fluid Workspace */}
-      <main className="flex-1 overflow-y-auto p-6">
+      <main className="min-w-0 flex-1 overflow-y-auto p-4 md:p-6">
         <div className="mx-auto max-w-[1280px]">
           {tab === 'reviews' && <ReviewsView />}
           {tab === 'repositories' && <RepositoriesView />}

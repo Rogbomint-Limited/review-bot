@@ -231,6 +231,7 @@ export function KnowledgeBaseView() {
       )}
 
       <div className="shadow-card overflow-hidden rounded-lg border border-[#E2E8F0] bg-white dark:border-[#1E293B] dark:bg-[#111827]">
+        <div className="overflow-x-auto">
         <table className="w-full text-left text-[13px]">
           <thead className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[12px] font-medium text-[#475569] dark:border-[#1E293B] dark:bg-[#0F172A] dark:text-[#94A3B8]">
             <tr>
@@ -308,6 +309,7 @@ export function KnowledgeBaseView() {
             ))}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   );
