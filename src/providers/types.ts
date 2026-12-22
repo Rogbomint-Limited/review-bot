@@ -34,6 +34,7 @@ export interface FileDiff {
 	patch: string;
 	additions: number;
 	deletions: number;
+	patchOmitted?: boolean;
 }
 
 export interface CiStatus {

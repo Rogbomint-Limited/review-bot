@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { logger } from "../config/logger.js";
 import { extractJsonObject, type LlmPort, type ModelProfile } from "../llm/port.js";
-import type { ChangeRequest, RepoConfig } from "../providers/types.js";
+import type { ChangeRequest, FileDiff, RepoConfig } from "../providers/types.js";
 import type { ReviewBundle } from "./bundler.js";
 import type { GroundedContext } from "./grounder.js";
 import { REVIEWER_SYSTEM_PROMPT } from "./prompts.js";
@@ -47,8 +47,11 @@ export function buildReviewerUserPrompt(params: {
 	bundle: ReviewBundle;
 	context: GroundedContext;
 	isDelta: boolean;
+	allPrFiles?: FileDiff[];
+	bundleIndex?: number;
+	totalBundles?: number;
 }): string {
-	const { pr, bundle, context, isDelta } = params;
+	const { pr, bundle, context, isDelta, allPrFiles, bundleIndex, totalBundles } = params;
 
 	const issuesBlock =
 		context.linkedIssues.length > 0
@@ -104,6 +107,29 @@ export function buildReviewerUserPrompt(params: {
 		)
 		.join("\n\n");
 
+	const bundlePaths = new Set(bundle.files.map((f) => f.path));
+	const manifestSource = allPrFiles && allPrFiles.length > 0 ? allPrFiles : bundle.files;
+	const manifestBlock = manifestSource
+		.map((f) => {
+			let tag: string;
+			if (bundlePaths.has(f.path)) {
+				tag = "IN THIS BUNDLE";
+			} else if (f.patchOmitted || (!f.patch && (f.additions > 0 || f.deletions > 0))) {
+				tag = "PATCH OMITTED BY PROVIDER — diff too large, do not assume file is missing";
+			} else if (isDelta) {
+				tag = "IN ANOTHER BUNDLE OR EARLIER COMMIT IN THIS PR — do not report as missing";
+			} else {
+				tag = "IN ANOTHER BUNDLE — reviewed separately, do not report as missing";
+			}
+			return `- \`${f.path}\` (${f.status}, +${f.additions}/-${f.deletions}) [${tag}]`;
+		})
+		.join("\n");
+
+	const bundleHeader =
+		bundleIndex !== undefined && totalBundles !== undefined
+			? `Bundle ${bundleIndex + 1} of ${totalBundles}: ${bundle.label}`
+			: bundle.label;
+
 	return [
 		`# Pull Request: ${pr.repoFullName}#${pr.number} — ${pr.title}`,
 		`Author: ${pr.author} | Branch: ${pr.sourceBranch} -> ${pr.targetBranch} | Mode: ${isDelta ? "DELTA (since last reviewed SHA)" : "FULL"}`,
@@ -115,7 +141,8 @@ export function buildReviewerUserPrompt(params: {
 		`\n## Active Knowledge Base Snippets\n${kbBlock}`,
 		`\n## Cross-Repo Dependencies\n${crossRepoBlock}`,
 		`\n## prior_findings\n\`\`\`json\n${priorBlock}\n\`\`\``,
-		`\n## Code Diff Bundle (${bundle.label})\n${diffBlock}`,
+		`\n## PR File Manifest (${manifestSource.length} changed files)\n${manifestBlock}`,
+		`\n## Code Diff Bundle (${bundleHeader})\n${diffBlock}`,
 	]
 		.filter(Boolean)
 		.join("\n");
@@ -186,14 +213,25 @@ export async function runReviewerOnBundle(params: {
 	context: GroundedContext;
 	isDelta: boolean;
 	llm: LlmPort;
+	allPrFiles?: FileDiff[];
+	bundleIndex?: number;
+	totalBundles?: number;
 }): Promise<{
 	output: ReviewOutput;
 	profileUsed: ModelProfile;
 	inputTokens: number;
 	outputTokens: number;
 }> {
-	const { repo, pr, bundle, context, isDelta, llm } = params;
-	const userPrompt = buildReviewerUserPrompt({ pr, bundle, context, isDelta });
+	const { repo, pr, bundle, context, isDelta, llm, allPrFiles, bundleIndex, totalBundles } = params;
+	const userPrompt = buildReviewerUserPrompt({
+		pr,
+		bundle,
+		context,
+		isDelta,
+		allPrFiles,
+		bundleIndex,
+		totalBundles,
+	});
 
 	let profile = chooseInitialProfile(repo, bundle);
 	let res = await llm.completeJson({

@@ -236,7 +236,7 @@ export async function processReviewPrJob(
 	let modelProfileUsed: "fast" | "deep" = "fast";
 	let lastContext = null;
 
-	for (const bundle of bundles) {
+	for (const [bundleIndex, bundle] of bundles.entries()) {
 		const context = await assembleGroundContext({
 			repo,
 			bundle,
@@ -254,6 +254,9 @@ export async function processReviewPrJob(
 			context,
 			isDelta: gate.isDelta,
 			llm,
+			allPrFiles: gate.allPrFiles,
+			bundleIndex,
+			totalBundles: bundles.length,
 		});
 
 		if (profileUsed === "deep") {
@@ -273,6 +276,7 @@ export async function processReviewPrJob(
 		? await runBlockerEvidenceGate({
 				findings: deduped,
 				files: gate.files,
+				allPrFiles: gate.allPrFiles,
 				context: lastContext,
 				llm,
 			})

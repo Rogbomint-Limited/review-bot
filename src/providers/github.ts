@@ -143,6 +143,7 @@ export class GitHubAppAdapter implements GitProvider {
 				patch: file.patch ?? "",
 				additions: file.additions,
 				deletions: file.deletions,
+				patchOmitted: file.patch === undefined,
 			};
 		});
 	}

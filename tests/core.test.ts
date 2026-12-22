@@ -16,12 +16,14 @@ import {
 } from "../src/notify/formatters.js";
 import { verifyGithubSignature } from "../src/providers/github.js";
 import { bundleChangedFiles } from "../src/review/bundler.js";
-import { filterDiffs, matchesAnyGlob } from "../src/review/rule_gate.js";
+import { buildReviewerUserPrompt } from "../src/review/reviewer.js";
+import { filterDiffs, filterIgnoredFiles, matchesAnyGlob } from "../src/review/rule_gate.js";
 import {
 	buildValidLineMap,
 	deduplicateFindings,
 	parseValidHunkLines,
 	reconcileVerdict,
+	runBlockerEvidenceGate,
 	validateFindingCoordinates,
 } from "../src/review/verifier.js";
 
@@ -188,6 +190,60 @@ describe("rule_gate and bundler", () => {
 		expect(bundles[0].isHighRisk).toBe(true);
 		expect(bundles[0].files.map((f) => f.path)).toContain("src/payments/charge.ts");
 	});
+
+	it("keeps patch-omitted files in filterIgnoredFiles and pairs _test.dart files", () => {
+		const raw = [
+			{
+				path: "lib/features/focus/focus_session.dart",
+				status: "modified" as const,
+				patch: "",
+				additions: 239,
+				deletions: 135,
+				patchOmitted: true,
+			},
+			{
+				path: "lib/features/focus/focus_session_test.dart",
+				status: "added" as const,
+				patch: "@@ -1 +1 @@\n+test",
+				additions: 1,
+				deletions: 0,
+			},
+			{
+				path: "pnpm-lock.yaml",
+				status: "modified" as const,
+				patch: "@@ -1 +1 @@\n+lock",
+				additions: 1,
+				deletions: 0,
+			},
+		];
+
+		expect(filterIgnoredFiles(raw, []).map((f) => f.path)).toEqual([
+			"lib/features/focus/focus_session.dart",
+			"lib/features/focus/focus_session_test.dart",
+		]);
+		expect(filterDiffs(raw, []).map((f) => f.path)).toEqual([
+			"lib/features/focus/focus_session_test.dart",
+		]);
+
+		const dartBundles = bundleChangedFiles([
+			{
+				path: "lib/features/focus/focus_session.dart",
+				status: "modified",
+				patch: "@@ -1 +1 @@\n+a",
+				additions: 1,
+				deletions: 0,
+			},
+			{
+				path: "lib/features/focus/focus_session_test.dart",
+				status: "added",
+				patch: "@@ -1 +1 @@\n+b",
+				additions: 1,
+				deletions: 0,
+			},
+		]);
+		expect(dartBundles).toHaveLength(1);
+		expect(dartBundles[0].files).toHaveLength(2);
+	});
 });
 
 describe("verifier hunk validation & verdict reconciliation", () => {
@@ -283,6 +339,159 @@ describe("verifier hunk validation & verdict reconciliation", () => {
 				ciStatus: { state: "success", checks: [] },
 			}),
 		).toBe("changes_requested");
+	});
+
+	it("includes PR File Manifest in reviewer prompt for multi-bundle and omitted-patch files", () => {
+		const inBundleFile = {
+			path: "test/focus_timer_rebuild_isolation_test.dart",
+			status: "added" as const,
+			patch: "@@ -1 +1 @@\n+void main() {}",
+			additions: 1,
+			deletions: 0,
+		};
+		const otherBundleFile = {
+			path: "lib/features/focus/screens/quick_focus_session_screen.dart",
+			status: "modified" as const,
+			patch: "@@ -1 +1 @@\n+// changed",
+			additions: 90,
+			deletions: 45,
+		};
+		const omittedFile = {
+			path: "lib/features/focus/screens/focus_session_screen.dart",
+			status: "modified" as const,
+			patch: "",
+			additions: 239,
+			deletions: 135,
+			patchOmitted: true,
+		};
+
+		const prompt = buildReviewerUserPrompt({
+			pr: {
+				provider: "github",
+				repoFullName: "org/app",
+				number: 62,
+				title: "Isolate focus timer rebuilds",
+				body: "",
+				author: "dev",
+				sourceBranch: "58-isolate-timer",
+				targetBranch: "dev",
+				baseSha: "base",
+				headSha: "head",
+				isDraft: false,
+				url: "https://github.com/org/app/pull/62",
+			},
+			bundle: {
+				id: "bundle-1",
+				label: "test",
+				files: [inBundleFile],
+				estimatedTokens: 50,
+				isHighRisk: false,
+			},
+			context: {
+				linkedIssues: [],
+				kbChunks: [],
+				policyInstructions: "",
+				priorFindings: [],
+				crossRepoHints: [],
+				ciStatus: { state: "success", checks: [] },
+			},
+			isDelta: false,
+			allPrFiles: [inBundleFile, otherBundleFile, omittedFile],
+			bundleIndex: 0,
+			totalBundles: 2,
+		});
+
+		expect(prompt).toContain("## PR File Manifest (3 changed files)");
+		expect(prompt).toContain(
+			"test/focus_timer_rebuild_isolation_test.dart` (added, +1/-0) [IN THIS BUNDLE]",
+		);
+		expect(prompt).toContain(
+			"lib/features/focus/screens/quick_focus_session_screen.dart` (modified, +90/-45) [IN ANOTHER BUNDLE",
+		);
+		expect(prompt).toContain(
+			"lib/features/focus/screens/focus_session_screen.dart` (modified, +239/-135) [PATCH OMITTED BY PROVIDER",
+		);
+		expect(prompt).toContain("Bundle 1 of 2: test");
+	});
+
+	it("verifies issue_ac warnings and drops false-positive missing-file findings via manifest", async () => {
+		let capturedUserPrompt = "";
+		const mockLlm = {
+			completeJson: async (req: { userPrompt: string }) => {
+				capturedUserPrompt = req.userPrompt;
+				return {
+					text: JSON.stringify({
+						decisions: [
+							{
+								fingerprint: "missing-file-warn",
+								action: "drop",
+								new_severity: "warning",
+								reason: "focus_session_screen.dart is present in pr_file_manifest.",
+							},
+						],
+					}),
+					model: "mock",
+					inputTokens: 10,
+					outputTokens: 10,
+				};
+			},
+		};
+
+		const verified = await runBlockerEvidenceGate({
+			findings: [
+				{
+					fingerprint: "missing-file-warn",
+					source: "issue_ac",
+					severity: "warning",
+					file_path: "test/focus_timer_rebuild_isolation_test.dart",
+					line: 1,
+					side: "RIGHT",
+					title: "focus_session_screen.dart missing from PR",
+					description: "Only test file was changed.",
+					evidence: "Not seen in diff",
+					inlineValid: true,
+				},
+			],
+			files: [
+				{
+					path: "test/focus_timer_rebuild_isolation_test.dart",
+					status: "added",
+					patch: "@@ -1 +1 @@\n+void main() {}",
+					additions: 1,
+					deletions: 0,
+				},
+			],
+			allPrFiles: [
+				{
+					path: "test/focus_timer_rebuild_isolation_test.dart",
+					status: "added",
+					patch: "@@ -1 +1 @@\n+void main() {}",
+					additions: 1,
+					deletions: 0,
+				},
+				{
+					path: "lib/features/focus/screens/focus_session_screen.dart",
+					status: "modified",
+					patch: "",
+					additions: 239,
+					deletions: 135,
+					patchOmitted: true,
+				},
+			],
+			context: {
+				linkedIssues: [],
+				kbChunks: [],
+				policyInstructions: "",
+				priorFindings: [],
+				crossRepoHints: [],
+				ciStatus: { state: "success", checks: [] },
+			},
+			llm: mockLlm,
+		});
+
+		expect(verified).toEqual([]);
+		expect(capturedUserPrompt).toContain("pr_file_manifest");
+		expect(capturedUserPrompt).toContain("focus_session_screen.dart");
 	});
 });
 
