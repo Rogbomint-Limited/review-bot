@@ -387,55 +387,87 @@ export function ReviewsView() {
 									<p className="text-[13px] text-[#64748B]">No findings recorded for this PR.</p>
 								) : (
 									<div className="space-y-2.5">
-										{selected.findings.map((f) => (
-											<div
-												key={f.id}
-												className="rounded-md border border-[#E2E8F0] bg-white p-3 text-[12px] dark:border-[#1E293B] dark:bg-[#0F172A]"
-											>
-												<div className="flex items-center justify-between gap-2">
-													<div className="flex items-center gap-1.5">
-														<SeverityPill severity={f.severity} />
-														<span className="font-mono text-[11px] text-[#64748B]">{f.source}</span>
+										{[...selected.findings]
+											.sort((a, b) => {
+												const aOpen = a.status === "open" ? 0 : 1;
+												const bOpen = b.status === "open" ? 0 : 1;
+												if (aOpen !== bOpen) return aOpen - bOpen;
+												return (
+													new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+												);
+											})
+											.map((f) => {
+												const createdMs = new Date(f.createdAt).getTime();
+												const updatedMs = new Date(f.updatedAt).getTime();
+												const showUpdated = updatedMs - createdMs > 60_000;
+												return (
+													<div
+														key={f.id}
+														className="rounded-md border border-[#E2E8F0] bg-white p-3 text-[12px] dark:border-[#1E293B] dark:bg-[#0F172A]"
+													>
+														<div className="flex items-center justify-between gap-2">
+															<div className="flex items-center gap-1.5">
+																<SeverityPill severity={f.severity} />
+																<span className="font-mono text-[11px] text-[#64748B]">
+																	{f.source}
+																</span>
+															</div>
+															<span className="font-mono text-[11px] text-[#64748B]">
+																{f.status}
+															</span>
+														</div>
+														<div className="mt-1.5 font-medium text-[#0F172A] dark:text-[#F1F5F9]">
+															{f.title}
+														</div>
+														{f.filePath && (
+															<div className="mt-0.5 font-mono text-[11px] text-[#475569] dark:text-[#94A3B8]">
+																{f.filePath}
+																{f.line ? `:${f.line}` : ""}
+															</div>
+														)}
+														{f.description && (
+															<p className="mt-1 text-[#475569] dark:text-[#94A3B8]">
+																{f.description}
+															</p>
+														)}
+														{f.evidence && (
+															<p className="mt-1 italic text-[#64748B]">Evidence: {f.evidence}</p>
+														)}
+														<div className="tabular-nums mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#64748B]">
+															<span className="flex flex-wrap items-center gap-1.5">
+																<span title={new Date(f.createdAt).toLocaleString()}>
+																	{formatRelativeTime(f.createdAt)}
+																</span>
+																{showUpdated && (
+																	<span title={new Date(f.updatedAt).toLocaleString()}>
+																		· Updated {formatRelativeTime(f.updatedAt)}
+																	</span>
+																)}
+															</span>
+															{f.status === "open" && (
+																<div className="flex gap-2">
+																	<button
+																		disabled={busy}
+																		onClick={() => void overrideFinding(selected, f.id, "resolved")}
+																		className="font-medium text-[#03543F] hover:underline dark:text-[#6EE7B7]"
+																	>
+																		Mark resolved
+																	</button>
+																	<button
+																		disabled={busy}
+																		onClick={() =>
+																			void overrideFinding(selected, f.id, "overridden_by_admin")
+																		}
+																		className="font-medium text-[#2563EB] hover:underline"
+																	>
+																		Override
+																	</button>
+																</div>
+															)}
+														</div>
 													</div>
-													<span className="font-mono text-[11px] text-[#64748B]">{f.status}</span>
-												</div>
-												<div className="mt-1.5 font-medium text-[#0F172A] dark:text-[#F1F5F9]">
-													{f.title}
-												</div>
-												{f.filePath && (
-													<div className="mt-0.5 font-mono text-[11px] text-[#475569] dark:text-[#94A3B8]">
-														{f.filePath}
-														{f.line ? `:${f.line}` : ""}
-													</div>
-												)}
-												{f.description && (
-													<p className="mt-1 text-[#475569] dark:text-[#94A3B8]">{f.description}</p>
-												)}
-												{f.evidence && (
-													<p className="mt-1 italic text-[#64748B]">Evidence: {f.evidence}</p>
-												)}
-												{f.status === "open" && (
-													<div className="mt-2 flex gap-2">
-														<button
-															disabled={busy}
-															onClick={() => void overrideFinding(selected, f.id, "resolved")}
-															className="text-[11px] font-medium text-[#03543F] hover:underline dark:text-[#6EE7B7]"
-														>
-															Mark resolved
-														</button>
-														<button
-															disabled={busy}
-															onClick={() =>
-																void overrideFinding(selected, f.id, "overridden_by_admin")
-															}
-															className="text-[11px] font-medium text-[#2563EB] hover:underline"
-														>
-															Override
-														</button>
-													</div>
-												)}
-											</div>
-										))}
+												);
+											})}
 									</div>
 								)}
 							</div>
