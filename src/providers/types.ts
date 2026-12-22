@@ -56,21 +56,10 @@ export interface PublishReviewPayload {
 }
 
 export interface GitProvider {
-	verifyWebhook(
-		headers: Record<string, string | string[] | undefined>,
-		rawBody: Buffer,
-	): boolean;
+	verifyWebhook(headers: Record<string, string | string[] | undefined>, rawBody: Buffer): boolean;
 	getChangeRequest(repo: RepoConfig, prNumber: number): Promise<ChangeRequest>;
-	getDiff(
-		repo: RepoConfig,
-		baseSha: string,
-		headSha: string,
-	): Promise<FileDiff[]>;
-	getFileAtRef(
-		repo: RepoConfig,
-		path: string,
-		ref: string,
-	): Promise<string | null>;
+	getDiff(repo: RepoConfig, baseSha: string, headSha: string): Promise<FileDiff[]>;
+	getFileAtRef(repo: RepoConfig, path: string, ref: string): Promise<string | null>;
 	getCiStatus(repo: RepoConfig, headSha: string): Promise<CiStatus>;
 	getRecentPrComments(
 		repo: RepoConfig,

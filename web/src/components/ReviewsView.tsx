@@ -47,9 +47,7 @@ export function ReviewsView() {
 	const stats = {
 		total: prs.length,
 		approved: prs.filter((p) => p.latestDecision === "approved").length,
-		changesRequested: prs.filter(
-			(p) => p.latestDecision === "changes_requested",
-		).length,
+		changesRequested: prs.filter((p) => p.latestDecision === "changes_requested").length,
 		openBlockers: prs.reduce((sum, p) => sum + p.openBlockers, 0),
 	};
 
@@ -65,10 +63,7 @@ export function ReviewsView() {
 		}
 	};
 
-	const overrideDecision = async (
-		pr: PrItem,
-		decision: "approved" | "overridden",
-	) => {
+	const overrideDecision = async (pr: PrItem, decision: "approved" | "overridden") => {
 		setBusy(true);
 		try {
 			await apiFetch(`/admin/api/prs/${pr.repoId}/${pr.prNumber}/override`, {
@@ -114,8 +109,7 @@ export function ReviewsView() {
 						Reviews
 					</h1>
 					<p className="text-[13px] text-[#475569] dark:text-[#94A3B8]">
-						Monitor automated pull request reviews, blockers, and continuity
-						SHAs.
+						Monitor automated pull request reviews, blockers, and continuity SHAs.
 					</p>
 				</div>
 				<button
@@ -216,22 +210,16 @@ export function ReviewsView() {
 						<tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
 							{loading && (
 								<tr>
-									<td
-										colSpan={7}
-										className="px-4 py-8 text-center text-[#64748B]"
-									>
+									<td colSpan={7} className="px-4 py-8 text-center text-[#64748B]">
 										Loading reviews...
 									</td>
 								</tr>
 							)}
 							{!loading && filtered.length === 0 && (
 								<tr>
-									<td
-										colSpan={7}
-										className="px-4 py-8 text-center text-[#64748B]"
-									>
-										No pull requests reviewed yet. Connect a repository and open
-										a PR to get started.
+									<td colSpan={7} className="px-4 py-8 text-center text-[#64748B]">
+										No pull requests reviewed yet. Connect a repository and open a PR to get
+										started.
 									</td>
 								</tr>
 							)}
@@ -325,8 +313,7 @@ export function ReviewsView() {
 								<div className="mt-2 flex flex-wrap items-center gap-2">
 									<DecisionPill decision={selected.latestDecision} />
 									<span className="font-mono text-[12px] text-[#64748B]">
-										SHA:{" "}
-										{(selected.lastReviewedSha || selected.headSha).slice(0, 7)}
+										SHA: {(selected.lastReviewedSha || selected.headSha).slice(0, 7)}
 									</span>
 								</div>
 							</div>
@@ -397,9 +384,7 @@ export function ReviewsView() {
 									Findings ({selected.findings.length})
 								</h3>
 								{selected.findings.length === 0 ? (
-									<p className="text-[13px] text-[#64748B]">
-										No findings recorded for this PR.
-									</p>
+									<p className="text-[13px] text-[#64748B]">No findings recorded for this PR.</p>
 								) : (
 									<div className="space-y-2.5">
 										{selected.findings.map((f) => (
@@ -410,13 +395,9 @@ export function ReviewsView() {
 												<div className="flex items-center justify-between gap-2">
 													<div className="flex items-center gap-1.5">
 														<SeverityPill severity={f.severity} />
-														<span className="font-mono text-[11px] text-[#64748B]">
-															{f.source}
-														</span>
+														<span className="font-mono text-[11px] text-[#64748B]">{f.source}</span>
 													</div>
-													<span className="font-mono text-[11px] text-[#64748B]">
-														{f.status}
-													</span>
+													<span className="font-mono text-[11px] text-[#64748B]">{f.status}</span>
 												</div>
 												<div className="mt-1.5 font-medium text-[#0F172A] dark:text-[#F1F5F9]">
 													{f.title}
@@ -428,22 +409,16 @@ export function ReviewsView() {
 													</div>
 												)}
 												{f.description && (
-													<p className="mt-1 text-[#475569] dark:text-[#94A3B8]">
-														{f.description}
-													</p>
+													<p className="mt-1 text-[#475569] dark:text-[#94A3B8]">{f.description}</p>
 												)}
 												{f.evidence && (
-													<p className="mt-1 italic text-[#64748B]">
-														Evidence: {f.evidence}
-													</p>
+													<p className="mt-1 italic text-[#64748B]">Evidence: {f.evidence}</p>
 												)}
 												{f.status === "open" && (
 													<div className="mt-2 flex gap-2">
 														<button
 															disabled={busy}
-															onClick={() =>
-																void overrideFinding(selected, f.id, "resolved")
-															}
+															onClick={() => void overrideFinding(selected, f.id, "resolved")}
 															className="text-[11px] font-medium text-[#03543F] hover:underline dark:text-[#6EE7B7]"
 														>
 															Mark resolved
@@ -451,11 +426,7 @@ export function ReviewsView() {
 														<button
 															disabled={busy}
 															onClick={() =>
-																void overrideFinding(
-																	selected,
-																	f.id,
-																	"overridden_by_admin",
-																)
+																void overrideFinding(selected, f.id, "overridden_by_admin")
 															}
 															className="text-[11px] font-medium text-[#2563EB] hover:underline"
 														>

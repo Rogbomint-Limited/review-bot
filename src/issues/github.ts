@@ -5,10 +5,7 @@ import { getEnv } from "../config/env.js";
 import type { RepoConfig } from "../providers/types.js";
 import type { IssueProvider, IssueRef, LinkedIssue } from "./types.js";
 
-export function extractGithubIssueRefs(
-	text: string,
-	defaultRepoFullName: string,
-): IssueRef[] {
+export function extractGithubIssueRefs(text: string, defaultRepoFullName: string): IssueRef[] {
 	const seen = new Set<string>();
 	const refs: IssueRef[] = [];
 
@@ -53,11 +50,7 @@ export function parseIssueSections(body: string): {
 		const line = rawLine.trim();
 		if (/^#{1,4}\s+/.test(line)) {
 			const heading = line.toLowerCase();
-			if (
-				/acceptance criteria|requirements|checklist|expected behavior/.test(
-					heading,
-				)
-			) {
+			if (/acceptance criteria|requirements|checklist|expected behavior/.test(heading)) {
 				section = "ac";
 				continue;
 			}
@@ -101,19 +94,12 @@ export class GitHubIssuesAdapter implements IssueProvider {
 		}
 
 		const env = getEnv();
-		if (
-			env.GITHUB_APP_ID &&
-			env.GITHUB_PRIVATE_KEY_BASE64 &&
-			repo.installationId
-		) {
+		if (env.GITHUB_APP_ID && env.GITHUB_PRIVATE_KEY_BASE64 && repo.installationId) {
 			return new Octokit({
 				authStrategy: createAppAuth,
 				auth: {
 					appId: env.GITHUB_APP_ID,
-					privateKey: Buffer.from(
-						env.GITHUB_PRIVATE_KEY_BASE64,
-						"base64",
-					).toString("utf8"),
+					privateKey: Buffer.from(env.GITHUB_PRIVATE_KEY_BASE64, "base64").toString("utf8"),
 					installationId: Number(repo.installationId),
 				},
 			});

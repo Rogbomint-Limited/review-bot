@@ -1,10 +1,6 @@
 import { z } from "zod";
 import { logger } from "../config/logger.js";
-import {
-	extractJsonObject,
-	type LlmPort,
-	type ModelProfile,
-} from "../llm/port.js";
+import { extractJsonObject, type LlmPort, type ModelProfile } from "../llm/port.js";
 import type { ChangeRequest, RepoConfig } from "../providers/types.js";
 import type { ReviewBundle } from "./bundler.js";
 import type { GroundedContext } from "./grounder.js";
@@ -12,13 +8,7 @@ import { REVIEWER_SYSTEM_PROMPT } from "./prompts.js";
 
 export const findingSchema = z.object({
 	fingerprint: z.string().min(1),
-	source: z.enum([
-		"issue_ac",
-		"kb_policy",
-		"code_quality",
-		"security",
-		"cross_repo",
-	]),
+	source: z.enum(["issue_ac", "kb_policy", "code_quality", "security", "cross_repo"]),
 	severity: z.enum(["blocker", "warning", "suggestion"]),
 	file_path: z.string().nullable().default(null),
 	line: z.number().int().positive().nullable().default(null),
@@ -89,9 +79,7 @@ export function buildReviewerUserPrompt(params: {
 			: "(No active KB documents matched)";
 
 	const priorBlock =
-		context.priorFindings.length > 0
-			? JSON.stringify(context.priorFindings, null, 2)
-			: "[]";
+		context.priorFindings.length > 0 ? JSON.stringify(context.priorFindings, null, 2) : "[]";
 
 	const crossRepoBlock =
 		context.crossRepoHints.length > 0
@@ -165,10 +153,7 @@ function normalizeReviewPayload(raw: unknown): Record<string, unknown> {
 	const findings = Array.isArray(obj.findings) ? obj.findings : [];
 	if (!obj.verdict) {
 		const hasBlocker = findings.some(
-			(f) =>
-				f &&
-				typeof f === "object" &&
-				(f as Record<string, unknown>).severity === "blocker",
+			(f) => f && typeof f === "object" && (f as Record<string, unknown>).severity === "blocker",
 		);
 		obj.verdict = hasBlocker ? "changes_requested" : "approved";
 	}
@@ -179,10 +164,7 @@ function normalizeReviewPayload(raw: unknown): Record<string, unknown> {
 	return obj;
 }
 
-export function parseReviewOutput(
-	rawText: string,
-	model?: string,
-): ReviewOutput {
+export function parseReviewOutput(rawText: string, model?: string): ReviewOutput {
 	const jsonStr = extractJsonObject(rawText);
 	try {
 		const raw = JSON.parse(jsonStr);
@@ -229,9 +211,7 @@ export async function runReviewerOnBundle(params: {
 	const shouldEscalate =
 		profile === "fast" &&
 		parsed.findings.some(
-			(f) =>
-				f.severity === "blocker" &&
-				(f.source === "issue_ac" || f.source === "kb_policy"),
+			(f) => f.severity === "blocker" && (f.source === "issue_ac" || f.source === "kb_policy"),
 		);
 
 	if (shouldEscalate) {

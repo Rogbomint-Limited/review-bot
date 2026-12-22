@@ -13,9 +13,7 @@ declare module "fastify" {
 	}
 }
 
-export async function registerWebhookRoutes(
-	app: FastifyInstance,
-): Promise<void> {
+export async function registerWebhookRoutes(app: FastifyInstance): Promise<void> {
 	const githubProvider = new GitHubAppAdapter();
 
 	app.register(async function webhookPlugin(instance) {
@@ -35,8 +33,7 @@ export async function registerWebhookRoutes(
 		);
 
 		instance.post("/webhooks/github", async (request, reply) => {
-			const rawBody =
-				request.rawBody ?? Buffer.from(JSON.stringify(request.body ?? {}));
+			const rawBody = request.rawBody ?? Buffer.from(JSON.stringify(request.body ?? {}));
 			const deliveryId = String(request.headers["x-github-delivery"] ?? "");
 			const event = String(request.headers["x-github-event"] ?? "");
 
@@ -48,10 +45,7 @@ export async function registerWebhookRoutes(
 			if (deliveryId) {
 				const isFirst = await claimDeliveryId(deliveryId);
 				if (!isFirst) {
-					logger.info(
-						{ deliveryId, event },
-						"Duplicate GitHub webhook delivery ignored",
-					);
+					logger.info({ deliveryId, event }, "Duplicate GitHub webhook delivery ignored");
 					return reply.code(200).send({ ok: true, deduplicated: true });
 				}
 			}
@@ -65,16 +59,11 @@ export async function registerWebhookRoutes(
 			const [repo] = await db
 				.select()
 				.from(repos)
-				.where(
-					and(eq(repos.provider, "github"), eq(repos.fullName, repoFullName)),
-				)
+				.where(and(eq(repos.provider, "github"), eq(repos.fullName, repoFullName)))
 				.limit(1);
 
 			if (!repo || !repo.isActive) {
-				logger.info(
-					{ repoFullName, event },
-					"Webhook for unmanaged or inactive repo ignored",
-				);
+				logger.info({ repoFullName, event }, "Webhook for unmanaged or inactive repo ignored");
 				return reply.code(200).send({ ok: true, ignored: "repo not managed" });
 			}
 
@@ -88,9 +77,7 @@ export async function registerWebhookRoutes(
 				const prNumber = Number(payload?.pull_request?.number);
 				const headSha = String(payload?.pull_request?.head?.sha ?? "");
 				if (!Number.isInteger(prNumber) || prNumber <= 0) {
-					return reply
-						.code(200)
-						.send({ ok: true, ignored: "invalid pr number" });
+					return reply.code(200).send({ ok: true, ignored: "invalid pr number" });
 				}
 
 				const jobId = `review-${repo.id}-${prNumber}-${headSha.slice(0, 12) || action}`;
@@ -117,31 +104,22 @@ export async function registerWebhookRoutes(
 			}
 
 			if (
-				(event === "issue_comment" ||
-					event === "pull_request_review_comment") &&
+				(event === "issue_comment" || event === "pull_request_review_comment") &&
 				action === "created"
 			) {
 				const isPrComment =
-					event === "pull_request_review_comment" ||
-					Boolean(payload?.issue?.pull_request);
+					event === "pull_request_review_comment" || Boolean(payload?.issue?.pull_request);
 				if (!isPrComment) {
-					return reply
-						.code(200)
-						.send({ ok: true, ignored: "not a pull request comment" });
+					return reply.code(200).send({ ok: true, ignored: "not a pull request comment" });
 				}
 
 				const botHandle = getEnv().BOT_HANDLE.toLowerCase().replace(/^@/, "");
 				const commentBody = String(payload?.comment?.body ?? "");
-				const commentAuthor = String(
-					payload?.comment?.user?.login ?? "unknown",
-				);
+				const commentAuthor = String(payload?.comment?.user?.login ?? "unknown");
 				const senderType = String(payload?.comment?.user?.type ?? "");
 
 				// Loop guard: ignore bot's own comments
-				if (
-					senderType.toLowerCase() === "bot" ||
-					commentAuthor.toLowerCase().includes(botHandle)
-				) {
+				if (senderType.toLowerCase() === "bot" || commentAuthor.toLowerCase().includes(botHandle)) {
 					return reply.code(200).send({ ok: true, ignored: "bot comment" });
 				}
 
@@ -175,8 +153,7 @@ export async function registerWebhookRoutes(
 						commentBody,
 						commentAuthor,
 						filePath: payload?.comment?.path ?? null,
-						line:
-							payload?.comment?.line ?? payload?.comment?.original_line ?? null,
+						line: payload?.comment?.line ?? payload?.comment?.original_line ?? null,
 					},
 					{ jobId: `mention-${repo.id}-${commentId || Date.now()}` },
 				);

@@ -94,18 +94,15 @@ export function getQueues() {
 					removeOnFail: { count: 500 },
 				},
 			}),
-			handleMention: new Queue<HandleMentionJobData>(
-				QUEUE_NAMES.HANDLE_MENTION,
-				{
-					connection,
-					defaultJobOptions: {
-						attempts: 3,
-						backoff: { type: "exponential", delay: 2000 },
-						removeOnComplete: { count: 200 },
-						removeOnFail: { count: 500 },
-					},
+			handleMention: new Queue<HandleMentionJobData>(QUEUE_NAMES.HANDLE_MENTION, {
+				connection,
+				defaultJobOptions: {
+					attempts: 3,
+					backoff: { type: "exponential", delay: 2000 },
+					removeOnComplete: { count: 200 },
+					removeOnFail: { count: 500 },
 				},
-			),
+			}),
 			ingestKb: new Queue<IngestKbJobData>(QUEUE_NAMES.INGEST_KB, {
 				connection,
 				defaultJobOptions: {
@@ -145,18 +142,9 @@ export async function closeQueues(): Promise<void> {
 	}
 }
 
-export async function claimDeliveryId(
-	deliveryId: string,
-	ttlSeconds = 86400,
-): Promise<boolean> {
+export async function claimDeliveryId(deliveryId: string, ttlSeconds = 86400): Promise<boolean> {
 	if (!deliveryId) return true;
 	const redis = getRedisConnection();
-	const result = await redis.set(
-		`gh:delivery:${deliveryId}`,
-		"1",
-		"EX",
-		ttlSeconds,
-		"NX",
-	);
+	const result = await redis.set(`gh:delivery:${deliveryId}`, "1", "EX", ttlSeconds, "NX");
 	return result === "OK";
 }

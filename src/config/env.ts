@@ -15,18 +15,11 @@ const csvList = z
 const envSchema = z.object({
 	PORT: z.coerce.number().int().positive().default(3000),
 	HOST: z.string().default("0.0.0.0"),
-	NODE_ENV: z
-		.enum(["development", "test", "production"])
-		.default("development"),
-	LOG_LEVEL: z
-		.enum(["fatal", "error", "warn", "info", "debug", "trace"])
-		.default("info"),
+	NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+	LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
 	APP_BASE_URL: z.string().url().default("http://localhost:3000"),
 
-	DATABASE_URL: z
-		.string()
-		.min(1)
-		.default("postgres://bot:bot@localhost:5432/pr_review_bot"),
+	DATABASE_URL: z.string().min(1).default("postgres://bot:bot@localhost:5432/pr_review_bot"),
 	REDIS_URL: z.string().min(1).default("redis://localhost:6379"),
 
 	ENCRYPTION_KEY: z.string().optional().default(""),
@@ -98,9 +91,7 @@ export function resetEnvCache(): void {
 }
 
 export function hasOidcConfig(env: Env = getEnv()): boolean {
-	return Boolean(
-		env.OIDC_ISSUER_URL && env.OIDC_CLIENT_ID && env.OIDC_CLIENT_SECRET,
-	);
+	return Boolean(env.OIDC_ISSUER_URL && env.OIDC_CLIENT_ID && env.OIDC_CLIENT_SECRET);
 }
 
 export function hasGithubOAuthConfig(env: Env = getEnv()): boolean {

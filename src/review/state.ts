@@ -7,11 +7,7 @@ import type { IssueProvider } from "../issues/types.js";
 import { TieredLlmAdapter, type LlmPort } from "../llm/port.js";
 import { enqueueNotificationsForEvent } from "../notify/sender.js";
 import { GitHubAppAdapter } from "../providers/github.js";
-import type {
-	GitProvider,
-	RepoConfig,
-	ReviewCommentInput,
-} from "../providers/types.js";
+import type { GitProvider, RepoConfig, ReviewCommentInput } from "../providers/types.js";
 import { bundleChangedFiles } from "./bundler.js";
 import { assembleGroundContext } from "./grounder.js";
 import { runReviewerOnBundle } from "./reviewer.js";
@@ -43,9 +39,7 @@ function formatSummaryMarkdown(params: {
 	if (params.linkedIssueIds.length > 0) {
 		parts.push(`**Linked Issues:** ${params.linkedIssueIds.join(", ")}`);
 	}
-	const uniqueSummaries = [
-		...new Set(params.summaries.map((s) => s.trim()).filter(Boolean)),
-	];
+	const uniqueSummaries = [...new Set(params.summaries.map((s) => s.trim()).filter(Boolean))];
 	if (uniqueSummaries.length === 1) {
 		parts.push(uniqueSummaries[0]);
 	} else if (uniqueSummaries.length > 1) {
@@ -54,14 +48,10 @@ function formatSummaryMarkdown(params: {
 		);
 	}
 	if (params.implemented.length > 0) {
-		const uniqueImplemented = [
-			...new Set(params.implemented.map((i) => i.trim()).filter(Boolean)),
-		];
+		const uniqueImplemented = [...new Set(params.implemented.map((i) => i.trim()).filter(Boolean))];
 		const maxVisible = 8;
 		if (uniqueImplemented.length <= maxVisible) {
-			parts.push(
-				`### Implemented Correctly\n${uniqueImplemented.map((i) => `- ${i}`).join("\n")}`,
-			);
+			parts.push(`### Implemented Correctly\n${uniqueImplemented.map((i) => `- ${i}`).join("\n")}`);
 		} else {
 			const top = uniqueImplemented.slice(0, maxVisible);
 			const rest = uniqueImplemented.slice(maxVisible);
@@ -76,23 +66,17 @@ function formatSummaryMarkdown(params: {
 				.map(
 					(f) =>
 						`- **[${f.severity.toUpperCase()} / ${f.source}]** ${f.title}${
-							f.file_path
-								? ` (\`${f.file_path}${f.line ? `:${f.line}` : ""}\`)`
-								: ""
+							f.file_path ? ` (\`${f.file_path}${f.line ? `:${f.line}` : ""}\`)` : ""
 						}\n  ${f.description}${f.evidence ? `\n  *Evidence:* ${f.evidence}` : ""}`,
 				)
 				.join("\n")}`,
 		);
 	}
 	if (params.crossRepoNotes.length > 0) {
-		parts.push(
-			`### Cross-Repo Notes\n${params.crossRepoNotes.map((n) => `- ${n}`).join("\n")}`,
-		);
+		parts.push(`### Cross-Repo Notes\n${params.crossRepoNotes.map((n) => `- ${n}`).join("\n")}`);
 	}
 
-	parts.push(
-		"---\n*Reviewed by PR Review Bot — human reviewers retain final merge authority.*",
-	);
+	parts.push("---\n*Reviewed by PR Review Bot — human reviewers retain final merge authority.*");
 	return parts.join("\n\n");
 }
 
@@ -113,16 +97,9 @@ export async function processReviewPrJob(
 	const issueProvider = deps?.issueProvider ?? new GitHubIssuesAdapter();
 	const llm = deps?.llm ?? new TieredLlmAdapter();
 
-	const [repoRow] = await db
-		.select()
-		.from(repos)
-		.where(eq(repos.id, params.repoId))
-		.limit(1);
+	const [repoRow] = await db.select().from(repos).where(eq(repos.id, params.repoId)).limit(1);
 	if (!repoRow || !repoRow.isActive) {
-		logger.info(
-			{ repoId: params.repoId },
-			"Repo missing or inactive; skipping review",
-		);
+		logger.info({ repoId: params.repoId }, "Repo missing or inactive; skipping review");
 		return;
 	}
 
@@ -149,10 +126,7 @@ export async function processReviewPrJob(
 		.then((rows) => rows.filter((r) => r.prNumber === pr.number));
 
 	const priorFindings = existingState
-		? await db
-				.select()
-				.from(reviewFindings)
-				.where(eq(reviewFindings.prStateId, existingState.id))
+		? await db.select().from(reviewFindings).where(eq(reviewFindings.prStateId, existingState.id))
 		: [];
 
 	const gate = await runRuleGate({
@@ -173,16 +147,11 @@ export async function processReviewPrJob(
 				"---\n*Reviewed by PR Review Bot — human reviewers retain final merge authority.*",
 			].join("\n\n");
 
-			const { reviewId } = await gitProvider.publishReview(
-				repo,
-				pr.number,
-				pr.headSha,
-				{
-					event: "COMMENT",
-					body: summaryMd,
-					comments: [],
-				},
-			);
+			const { reviewId } = await gitProvider.publishReview(repo, pr.number, pr.headSha, {
+				event: "COMMENT",
+				body: summaryMd,
+				comments: [],
+			});
 
 			await db
 				.insert(prStates)
@@ -308,9 +277,7 @@ export async function processReviewPrJob(
 		findings: verifiedFindings,
 		ciStatus,
 	});
-	const inlineFindings = verifiedFindings.filter(
-		(f) => f.inlineValid && f.file_path && f.line,
-	);
+	const inlineFindings = verifiedFindings.filter((f) => f.inlineValid && f.file_path && f.line);
 	const nonInlineFindings = verifiedFindings.filter(
 		(f) => !(f.inlineValid && f.file_path && f.line),
 	);
@@ -334,18 +301,12 @@ export async function processReviewPrJob(
 		}${f.suggested_fix ? `\n\n*Suggested fix:* ${f.suggested_fix}` : ""}`,
 	}));
 
-	const githubEvent =
-		finalVerdict === "changes_requested" ? "REQUEST_CHANGES" : "COMMENT";
-	const { reviewId, threadMap } = await gitProvider.publishReview(
-		repo,
-		pr.number,
-		pr.headSha,
-		{
-			event: githubEvent,
-			body: summaryMd,
-			comments: inlineComments,
-		},
-	);
+	const githubEvent = finalVerdict === "changes_requested" ? "REQUEST_CHANGES" : "COMMENT";
+	const { reviewId, threadMap } = await gitProvider.publishReview(repo, pr.number, pr.headSha, {
+		event: githubEvent,
+		body: summaryMd,
+		comments: inlineComments,
+	});
 
 	const [savedState] = await db
 		.insert(prStates)
@@ -415,9 +376,7 @@ export async function processReviewPrJob(
 	const existingOpenByFp = new Set(
 		priorFindings.filter((p) => p.status === "open").map((p) => p.fingerprint),
 	);
-	const newFindings = verifiedFindings.filter(
-		(f) => !existingOpenByFp.has(f.fingerprint),
-	);
+	const newFindings = verifiedFindings.filter((f) => !existingOpenByFp.has(f.fingerprint));
 	if (newFindings.length > 0) {
 		await db.insert(reviewFindings).values(
 			newFindings.map((f) => ({
@@ -438,9 +397,7 @@ export async function processReviewPrJob(
 		);
 	}
 
-	const blockerCount = verifiedFindings.filter(
-		(f) => f.severity === "blocker",
-	).length;
+	const blockerCount = verifiedFindings.filter((f) => f.severity === "blocker").length;
 	await db.insert(auditLogs).values({
 		actor: params.triggeredBy ?? "bot",
 		action: "review.published",
@@ -458,10 +415,7 @@ export async function processReviewPrJob(
 	});
 
 	const eventPayload = {
-		event:
-			blockerCount > 0
-				? ("blocker.detected" as const)
-				: ("review.completed" as const),
+		event: blockerCount > 0 ? ("blocker.detected" as const) : ("review.completed" as const),
 		repo: repo.fullName,
 		pr_number: pr.number,
 		pr_url: pr.url,
@@ -469,9 +423,7 @@ export async function processReviewPrJob(
 		decision: finalVerdict,
 		linked_issue: gate.linkedIssues[0]?.id ?? null,
 		blocker_count: blockerCount,
-		summary:
-			allSummaries[0]?.slice(0, 300) ??
-			`Review completed with verdict: ${finalVerdict}`,
+		summary: allSummaries[0]?.slice(0, 300) ?? `Review completed with verdict: ${finalVerdict}`,
 		timestamp: new Date().toISOString(),
 	};
 

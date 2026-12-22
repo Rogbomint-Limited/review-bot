@@ -26,16 +26,12 @@ export async function generateEmbeddings(
 
 	if (!response.ok) {
 		const errText = await response.text().catch(() => "");
-		throw new Error(
-			`Embedding API error (${response.status}): ${errText.slice(0, 300)}`,
-		);
+		throw new Error(`Embedding API error (${response.status}): ${errText.slice(0, 300)}`);
 	}
 
 	const data = (await response.json()) as {
 		data: { index: number; embedding: number[] }[];
 	};
 
-	return data.data
-		.sort((a, b) => a.index - b.index)
-		.map((item) => item.embedding);
+	return data.data.sort((a, b) => a.index - b.index).map((item) => item.embedding);
 }

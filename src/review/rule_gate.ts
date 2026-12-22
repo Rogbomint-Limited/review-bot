@@ -1,10 +1,5 @@
 import type { IssueProvider, LinkedIssue } from "../issues/types.js";
-import type {
-	ChangeRequest,
-	FileDiff,
-	GitProvider,
-	RepoConfig,
-} from "../providers/types.js";
+import type { ChangeRequest, FileDiff, GitProvider, RepoConfig } from "../providers/types.js";
 
 export function globToRegex(glob: string): RegExp {
 	const escaped = glob
@@ -37,10 +32,7 @@ const DEFAULT_LOCKFILES = [
 	"go.sum",
 ];
 
-export function filterDiffs(
-	files: FileDiff[],
-	ignoredPaths: string[],
-): FileDiff[] {
+export function filterDiffs(files: FileDiff[], ignoredPaths: string[]): FileDiff[] {
 	return files.filter((file) => {
 		const base = file.path.split("/").pop() ?? file.path;
 		if (DEFAULT_LOCKFILES.includes(base)) return false;
@@ -79,8 +71,7 @@ export async function runRuleGate(params: {
 	gitProvider: GitProvider;
 	issueProvider: IssueProvider;
 }): Promise<RuleGateResult> {
-	const { repo, pr, lastReviewedSha, manual, gitProvider, issueProvider } =
-		params;
+	const { repo, pr, lastReviewedSha, manual, gitProvider, issueProvider } = params;
 
 	if (!manual && !matchesAnyGlob(pr.targetBranch, repo.watchedBranches)) {
 		return { proceed: false, reason: "branch_unmatched" };
@@ -115,21 +106,14 @@ export async function runRuleGate(params: {
 	}
 
 	const comments = await gitProvider.getRecentPrComments(repo, pr.number);
-	const searchCorpus = [
-		pr.title,
-		pr.body,
-		pr.sourceBranch,
-		...comments.map((c) => c.body),
-	].join("\n");
+	const searchCorpus = [pr.title, pr.body, pr.sourceBranch, ...comments.map((c) => c.body)].join(
+		"\n",
+	);
 	const refs = issueProvider.extractIssueRefs(searchCorpus, repo.fullName);
 
 	const linkedIssues: LinkedIssue[] = [];
 	for (const ref of refs.slice(0, 5)) {
-		const issue = await issueProvider.getIssue(
-			repo,
-			ref.repoFullName,
-			ref.issueNumber,
-		);
+		const issue = await issueProvider.getIssue(repo, ref.repoFullName, ref.issueNumber);
 		if (issue) {
 			linkedIssues.push(issue);
 		}

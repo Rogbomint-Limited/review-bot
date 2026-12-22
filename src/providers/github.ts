@@ -41,10 +41,7 @@ export function verifyGithubSignature(
 	if (!secret || !signatureHeader || !signatureHeader.startsWith("sha256=")) {
 		return false;
 	}
-	const digest = crypto
-		.createHmac("sha256", secret)
-		.update(rawBody)
-		.digest("hex");
+	const digest = crypto.createHmac("sha256", secret).update(rawBody).digest("hex");
 	const expected = `sha256=${digest}`;
 	return safeEqual(expected, signatureHeader);
 }
@@ -54,11 +51,7 @@ export class GitHubAppAdapter implements GitProvider {
 	private readonly appId: string;
 	private readonly privateKey: string;
 
-	constructor(opts?: {
-		webhookSecret?: string;
-		appId?: string;
-		privateKey?: string;
-	}) {
+	constructor(opts?: { webhookSecret?: string; appId?: string; privateKey?: string }) {
 		const env = getEnv();
 		this.webhookSecret = opts?.webhookSecret ?? env.GITHUB_WEBHOOK_SECRET;
 		this.appId = opts?.appId ?? env.GITHUB_APP_ID;
@@ -69,10 +62,7 @@ export class GitHubAppAdapter implements GitProvider {
 				: "");
 	}
 
-	verifyWebhook(
-		headers: Record<string, string | string[] | undefined>,
-		rawBody: Buffer,
-	): boolean {
+	verifyWebhook(headers: Record<string, string | string[] | undefined>, rawBody: Buffer): boolean {
 		const sig = getHeader(headers, "x-hub-signature-256");
 		return verifyGithubSignature(this.webhookSecret, rawBody, sig);
 	}
@@ -101,15 +91,10 @@ export class GitHubAppAdapter implements GitProvider {
 			});
 		}
 
-		throw new Error(
-			`No GitHub credentials configured for repository ${repo.fullName}`,
-		);
+		throw new Error(`No GitHub credentials configured for repository ${repo.fullName}`);
 	}
 
-	async getChangeRequest(
-		repo: RepoConfig,
-		prNumber: number,
-	): Promise<ChangeRequest> {
+	async getChangeRequest(repo: RepoConfig, prNumber: number): Promise<ChangeRequest> {
 		const octokit = this.createClient(repo);
 		const { owner, repo: repoName } = splitRepoFullName(repo.fullName);
 		const { data } = await octokit.rest.pulls.get({
@@ -133,11 +118,7 @@ export class GitHubAppAdapter implements GitProvider {
 		};
 	}
 
-	async getDiff(
-		repo: RepoConfig,
-		baseSha: string,
-		headSha: string,
-	): Promise<FileDiff[]> {
+	async getDiff(repo: RepoConfig, baseSha: string, headSha: string): Promise<FileDiff[]> {
 		const octokit = this.createClient(repo);
 		const { owner, repo: repoName } = splitRepoFullName(repo.fullName);
 		const { data } = await octokit.rest.repos.compareCommitsWithBasehead({
@@ -166,11 +147,7 @@ export class GitHubAppAdapter implements GitProvider {
 		});
 	}
 
-	async getFileAtRef(
-		repo: RepoConfig,
-		path: string,
-		ref: string,
-	): Promise<string | null> {
+	async getFileAtRef(repo: RepoConfig, path: string, ref: string): Promise<string | null> {
 		const octokit = this.createClient(repo);
 		const { owner, repo: repoName } = splitRepoFullName(repo.fullName);
 		try {
@@ -207,11 +184,7 @@ export class GitHubAppAdapter implements GitProvider {
 			if (checks.length === 0) {
 				return { state: "unknown", checks };
 			}
-			if (
-				checks.some(
-					(c) => c.conclusion === "failure" || c.conclusion === "timed_out",
-				)
-			) {
+			if (checks.some((c) => c.conclusion === "failure" || c.conclusion === "timed_out")) {
 				return { state: "failure", checks };
 			}
 			if (checks.some((c) => c.status !== "completed")) {
@@ -220,9 +193,7 @@ export class GitHubAppAdapter implements GitProvider {
 			if (
 				checks.every(
 					(c) =>
-						c.conclusion === "success" ||
-						c.conclusion === "neutral" ||
-						c.conclusion === "skipped",
+						c.conclusion === "success" || c.conclusion === "neutral" || c.conclusion === "skipped",
 				)
 			) {
 				return { state: "success", checks };
@@ -287,14 +258,8 @@ export class GitHubAppAdapter implements GitProvider {
 				pull_number: prNumber,
 				review_id: data.id,
 			});
-			for (
-				let i = 0;
-				i < Math.min(reviewComments.data.length, payload.comments.length);
-				i++
-			) {
-				threadMap[payload.comments[i].fingerprint] = String(
-					reviewComments.data[i].id,
-				);
+			for (let i = 0; i < Math.min(reviewComments.data.length, payload.comments.length); i++) {
+				threadMap[payload.comments[i].fingerprint] = String(reviewComments.data[i].id);
 			}
 		} catch {
 			// Non-fatal if listing comments fails

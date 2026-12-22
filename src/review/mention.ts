@@ -3,11 +3,7 @@ import { z } from "zod";
 import { db } from "../db/index.js";
 import { auditLogs, prStates, repos, reviewFindings } from "../db/schema.js";
 import { retrieveActiveKbChunks } from "../kb/retriever.js";
-import {
-	extractJsonObject,
-	TieredLlmAdapter,
-	type LlmPort,
-} from "../llm/port.js";
+import { extractJsonObject, TieredLlmAdapter, type LlmPort } from "../llm/port.js";
 import { enqueueNotificationsForEvent } from "../notify/sender.js";
 import { GitHubAppAdapter } from "../providers/github.js";
 import type { GitProvider, RepoConfig } from "../providers/types.js";
@@ -34,11 +30,7 @@ export async function processHandleMentionJob(
 	const gitProvider = deps?.gitProvider ?? new GitHubAppAdapter();
 	const llm = deps?.llm ?? new TieredLlmAdapter();
 
-	const [repoRow] = await db
-		.select()
-		.from(repos)
-		.where(eq(repos.id, data.repoId))
-		.limit(1);
+	const [repoRow] = await db.select().from(repos).where(eq(repos.id, data.repoId)).limit(1);
 	if (!repoRow || !repoRow.isActive) return;
 
 	const repo: RepoConfig = {
@@ -60,16 +52,11 @@ export async function processHandleMentionJob(
 	const [prState] = await db
 		.select()
 		.from(prStates)
-		.where(
-			and(eq(prStates.repoId, repo.id), eq(prStates.prNumber, data.prNumber)),
-		)
+		.where(and(eq(prStates.repoId, repo.id), eq(prStates.prNumber, data.prNumber)))
 		.limit(1);
 
 	const findings = prState
-		? await db
-				.select()
-				.from(reviewFindings)
-				.where(eq(reviewFindings.prStateId, prState.id))
+		? await db.select().from(reviewFindings).where(eq(reviewFindings.prStateId, prState.id))
 		: [];
 
 	const kbChunks = await retrieveActiveKbChunks({
@@ -128,23 +115,14 @@ export async function processHandleMentionJob(
 		temperature: 0.1,
 	});
 
-	const parsed = mentionResponseSchema.parse(
-		JSON.parse(extractJsonObject(res.text)),
-	);
+	const parsed = mentionResponseSchema.parse(JSON.parse(extractJsonObject(res.text)));
 
-	await gitProvider.replyToThread(
-		repo,
-		data.prNumber,
-		data.threadId,
-		parsed.reply_md,
-	);
+	await gitProvider.replyToThread(repo, data.prNumber, data.threadId, parsed.reply_md);
 
 	const updatedFindingIds: string[] = [];
 	for (const update of parsed.status_updates) {
 		if (
-			!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-				update.finding_id,
-			)
+			!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(update.finding_id)
 		) {
 			continue;
 		}
@@ -175,13 +153,9 @@ export async function processHandleMentionJob(
 		branch: pr.targetBranch,
 		decision: prState?.latestDecision ?? "requires_verification",
 		linked_issue: prState?.linkedIssues?.[0]?.id ?? null,
-		blocker_count: findings.filter(
-			(f) => f.status === "open" && f.severity === "blocker",
-		).length,
+		blocker_count: findings.filter((f) => f.status === "open" && f.severity === "blocker").length,
 		summary: `Replied to @bot mention from @${data.commentAuthor}${
-			updatedFindingIds.length > 0
-				? ` (${updatedFindingIds.length} finding(s) updated)`
-				: ""
+			updatedFindingIds.length > 0 ? ` (${updatedFindingIds.length} finding(s) updated)` : ""
 		}.`,
 		timestamp: new Date().toISOString(),
 	});

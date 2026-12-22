@@ -18,14 +18,8 @@ export interface RetrievedKbChunk {
 	score: number;
 }
 
-export async function ingestKbDocument(
-	docId: string,
-): Promise<{ chunkCount: number }> {
-	const [doc] = await db
-		.select()
-		.from(kbDocuments)
-		.where(eq(kbDocuments.id, docId))
-		.limit(1);
+export async function ingestKbDocument(docId: string): Promise<{ chunkCount: number }> {
+	const [doc] = await db.select().from(kbDocuments).where(eq(kbDocuments.id, docId)).limit(1);
 	if (!doc) {
 		throw new Error(`KB document ${docId} not found`);
 	}
@@ -47,10 +41,7 @@ export async function ingestKbDocument(
 			}
 			embeddings = all;
 		} catch (err) {
-			logger.warn(
-				{ docId, err },
-				"Embedding generation failed; storing chunks without vectors",
-			);
+			logger.warn({ docId, err }, "Embedding generation failed; storing chunks without vectors");
 		}
 	}
 
@@ -67,10 +58,7 @@ export async function ingestKbDocument(
 				})),
 			);
 		}
-		await tx
-			.update(kbDocuments)
-			.set({ updatedAt: new Date() })
-			.where(eq(kbDocuments.id, docId));
+		await tx.update(kbDocuments).set({ updatedAt: new Date() }).where(eq(kbDocuments.id, docId));
 	});
 
 	await db.insert(auditLogs).values({
@@ -111,9 +99,7 @@ export async function retrieveActiveKbChunks(params: {
 
 	if (env.EMBEDDING_API_KEY && params.queryText.trim()) {
 		try {
-			const [queryVec] = await generateEmbeddings([
-				params.queryText.slice(0, 4000),
-			]);
+			const [queryVec] = await generateEmbeddings([params.queryText.slice(0, 4000)]);
 			if (queryVec) {
 				const vecLiteral = `[${queryVec.join(",")}]`;
 				const rows = await db.execute(sql`
@@ -152,10 +138,7 @@ export async function retrieveActiveKbChunks(params: {
 				}));
 			}
 		} catch (err) {
-			logger.warn(
-				{ err },
-				"pgvector retrieval failed; falling back to keyword match",
-			);
+			logger.warn({ err }, "pgvector retrieval failed; falling back to keyword match");
 		}
 	}
 

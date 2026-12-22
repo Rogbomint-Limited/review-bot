@@ -29,9 +29,7 @@ export async function buildApp() {
 
 	app.setErrorHandler((err, _request, reply) => {
 		if (err instanceof ZodError) {
-			return reply
-				.code(400)
-				.send({ error: "Validation error", issues: err.issues });
+			return reply.code(400).send({ error: "Validation error", issues: err.issues });
 		}
 		const statusCode = (err as { statusCode?: number }).statusCode ?? 500;
 		if (statusCode >= 500) {
@@ -63,10 +61,7 @@ export async function buildApp() {
 		app.get("/", async (_req, reply) => reply.redirect("/admin/reviews"));
 		app.get("/admin", async (_req, reply) => reply.redirect("/admin/reviews"));
 		app.setNotFoundHandler(async (request, reply) => {
-			if (
-				request.url.startsWith("/admin") &&
-				!request.url.startsWith("/admin/api/")
-			) {
+			if (request.url.startsWith("/admin") && !request.url.startsWith("/admin/api/")) {
 				return reply.sendFile("index.html", webDistDir);
 			}
 			return reply.code(404).send({ error: "Not found" });
@@ -100,8 +95,7 @@ async function main() {
 }
 
 const isDirectRun =
-	process.argv[1]?.endsWith("server.ts") ||
-	process.argv[1]?.endsWith("server.js");
+	process.argv[1]?.endsWith("server.ts") || process.argv[1]?.endsWith("server.js");
 if (isDirectRun) {
 	main().catch((err) => {
 		logger.fatal({ err }, "Failed to start API server");

@@ -1,15 +1,8 @@
 import { eq } from "drizzle-orm";
 import { db } from "../db/index.js";
-import {
-	repoDependencies,
-	repos,
-	type ReviewFindingRow,
-} from "../db/schema.js";
+import { repoDependencies, repos, type ReviewFindingRow } from "../db/schema.js";
 import type { LinkedIssue } from "../issues/types.js";
-import {
-	retrieveActiveKbChunks,
-	type RetrievedKbChunk,
-} from "../kb/retriever.js";
+import { retrieveActiveKbChunks, type RetrievedKbChunk } from "../kb/retriever.js";
 import type { CiStatus, GitProvider, RepoConfig } from "../providers/types.js";
 import type { ReviewBundle } from "./bundler.js";
 
@@ -45,13 +38,10 @@ export async function assembleGroundContext(params: {
 	ciStatus: CiStatus;
 	gitProvider: GitProvider;
 }): Promise<GroundedContext> {
-	const { repo, bundle, linkedIssues, priorFindings, ciStatus, gitProvider } =
-		params;
+	const { repo, bundle, linkedIssues, priorFindings, ciStatus, gitProvider } = params;
 
 	const queryParts = [
-		...linkedIssues.map(
-			(i) => `${i.title}\n${i.acceptance_criteria.join("\n")}`,
-		),
+		...linkedIssues.map((i) => `${i.title}\n${i.acceptance_criteria.join("\n")}`),
 		...bundle.files.map((f) => `${f.path}\n${f.patch.slice(0, 500)}`),
 	];
 	const kbChunks = await retrieveActiveKbChunks({
@@ -80,9 +70,7 @@ export async function assembleGroundContext(params: {
 		.innerJoin(repos, eq(repos.id, repoDependencies.targetRepoId))
 		.where(eq(repoDependencies.sourceRepoId, repo.id));
 
-	const diffCorpus = bundle.files
-		.map((f) => `${f.path}\n${f.patch}`)
-		.join("\n");
+	const diffCorpus = bundle.files.map((f) => `${f.path}\n${f.patch}`).join("\n");
 	const crossRepoHints: CrossRepoHint[] = [];
 
 	for (const dep of deps) {
@@ -114,11 +102,7 @@ export async function assembleGroundContext(params: {
 					requireLinkedIssue: dep.targetRequireIssue,
 					defaultModelProfile: dep.targetModelProfile,
 				};
-				const content = await gitProvider.getFileAtRef(
-					targetCfg,
-					dep.contractHint.trim(),
-					"HEAD",
-				);
+				const content = await gitProvider.getFileAtRef(targetCfg, dep.contractHint.trim(), "HEAD");
 				if (content) {
 					snippet = content.slice(0, 1500);
 				}

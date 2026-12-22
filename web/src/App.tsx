@@ -19,12 +19,7 @@ import { RepositoriesView } from "./components/RepositoriesView";
 import { ReviewsView } from "./components/ReviewsView";
 import { WebhooksView } from "./components/WebhooksView";
 
-type Tab =
-	| "reviews"
-	| "repositories"
-	| "knowledge-base"
-	| "webhooks"
-	| "audit-log";
+type Tab = "reviews" | "repositories" | "knowledge-base" | "webhooks" | "audit-log";
 
 function getInitialTab(): Tab {
 	const path = window.location.pathname;
@@ -41,9 +36,7 @@ export default function App() {
 	const [authChecked, setAuthChecked] = useState(false);
 	const [tab, setTab] = useState<Tab>(getInitialTab);
 	const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-	const [dark, setDark] = useState(
-		() => localStorage.getItem("pr-bot-theme") === "dark",
-	);
+	const [dark, setDark] = useState(() => localStorage.getItem("pr-bot-theme") === "dark");
 
 	useEffect(() => {
 		document.documentElement.classList.toggle("dark", dark);
@@ -112,22 +105,14 @@ export default function App() {
 					<div className="flex h-7 w-7 items-center justify-center rounded-md bg-[#2563EB] text-white">
 						<GitPullRequest className="h-4 w-4" />
 					</div>
-					<span className="text-[14px] font-semibold tracking-tight">
-						PR Review Bot
-					</span>
+					<span className="text-[14px] font-semibold tracking-tight">PR Review Bot</span>
 				</div>
 				<button
 					onClick={() => setMobileMenuOpen((v) => !v)}
-					aria-label={
-						mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"
-					}
+					aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
 					className="rounded-md p-1.5 text-[#475569] hover:bg-[#F1F5F9] dark:text-[#94A3B8] dark:hover:bg-[#1E293B]"
 				>
-					{mobileMenuOpen ? (
-						<X className="h-5 w-5" />
-					) : (
-						<Menu className="h-5 w-5" />
-					)}
+					{mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
 				</button>
 			</header>
 
@@ -150,9 +135,7 @@ export default function App() {
 						<div className="flex h-7 w-7 items-center justify-center rounded-md bg-[#2563EB] text-white">
 							<GitPullRequest className="h-4 w-4" />
 						</div>
-						<span className="text-[14px] font-semibold tracking-tight">
-							PR Review Bot
-						</span>
+						<span className="text-[14px] font-semibold tracking-tight">PR Review Bot</span>
 					</div>
 					<button
 						onClick={() => setMobileMenuOpen(false)}
@@ -190,23 +173,15 @@ export default function App() {
 						className="flex w-full items-center justify-between rounded-md px-3 py-1.5 text-[12px] font-medium text-[#475569] hover:bg-[#F1F5F9] dark:text-[#94A3B8] dark:hover:bg-[#1E293B]"
 					>
 						<span className="inline-flex items-center gap-2">
-							{dark ? (
-								<Sun className="h-3.5 w-3.5" />
-							) : (
-								<Moon className="h-3.5 w-3.5" />
-							)}
+							{dark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
 							{dark ? "Light Mode" : "Dark Mode"}
 						</span>
 					</button>
 
 					<div className="flex items-center justify-between rounded-md bg-[#F8FAFC] px-3 py-2 dark:bg-[#0F172A]">
 						<div className="min-w-0">
-							<div className="truncate text-[12px] font-medium">
-								{user.name}
-							</div>
-							<div className="truncate font-mono text-[10px] text-[#64748B]">
-								{user.provider}
-							</div>
+							<div className="truncate text-[12px] font-medium">{user.name}</div>
+							<div className="truncate font-mono text-[10px] text-[#64748B]">{user.provider}</div>
 						</div>
 						<button
 							onClick={() => void handleLogout()}

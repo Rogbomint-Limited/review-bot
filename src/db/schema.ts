@@ -13,11 +13,7 @@ import {
 	vector,
 } from "drizzle-orm/pg-core";
 
-export const gitProviderEnum = pgEnum("git_provider", [
-	"github",
-	"gitlab",
-	"bitbucket",
-]);
+export const gitProviderEnum = pgEnum("git_provider", ["github", "gitlab", "bitbucket"]);
 export const modelProfileEnum = pgEnum("model_profile", ["fast", "deep"]);
 export const kbScopeEnum = pgEnum("kb_scope", ["org", "repo", "service"]);
 export const kbCategoryEnum = pgEnum("kb_category", [
@@ -42,11 +38,7 @@ export const findingSourceEnum = pgEnum("finding_source", [
 	"security",
 	"cross_repo",
 ]);
-export const findingSeverityEnum = pgEnum("finding_severity", [
-	"blocker",
-	"warning",
-	"suggestion",
-]);
+export const findingSeverityEnum = pgEnum("finding_severity", ["blocker", "warning", "suggestion"]);
 export const findingStatusEnum = pgEnum("finding_status", [
 	"open",
 	"resolved",
@@ -89,23 +81,12 @@ export const repos = pgTable(
 			.default(sql`ARRAY['**/*.lock', '**/dist/**', '**/*.min.js']::text[]`),
 		policyInstructions: text("policy_instructions").notNull().default(""),
 		requireLinkedIssue: boolean("require_linked_issue").notNull().default(true),
-		defaultModelProfile: modelProfileEnum("default_model_profile")
-			.notNull()
-			.default("fast"),
+		defaultModelProfile: modelProfileEnum("default_model_profile").notNull().default("fast"),
 		isActive: boolean("is_active").notNull().default(true),
-		createdAt: timestamp("created_at", { withTimezone: true })
-			.defaultNow()
-			.notNull(),
-		updatedAt: timestamp("updated_at", { withTimezone: true })
-			.defaultNow()
-			.notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+		updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 	},
-	(table) => [
-		uniqueIndex("repos_provider_full_name_idx").on(
-			table.provider,
-			table.fullName,
-		),
-	],
+	(table) => [uniqueIndex("repos_provider_full_name_idx").on(table.provider, table.fullName)],
 );
 
 export const repoDependencies = pgTable(
@@ -120,9 +101,7 @@ export const repoDependencies = pgTable(
 			.references(() => repos.id, { onDelete: "cascade" }),
 		relationship: text("relationship").notNull(),
 		contractHint: text("contract_hint").notNull().default(""),
-		createdAt: timestamp("created_at", { withTimezone: true })
-			.defaultNow()
-			.notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 	},
 	(table) => [
 		uniqueIndex("repo_deps_unique_idx").on(
@@ -144,16 +123,10 @@ export const kbDocuments = pgTable("kb_documents", {
 	sourceFilename: text("source_filename"),
 	contentHash: text("content_hash").notNull(),
 	rawContent: text("raw_content").notNull().default(""),
-	effectiveFrom: timestamp("effective_from", { withTimezone: true })
-		.defaultNow()
-		.notNull(),
+	effectiveFrom: timestamp("effective_from", { withTimezone: true }).defaultNow().notNull(),
 	createdBy: text("created_by").notNull().default("admin"),
-	createdAt: timestamp("created_at", { withTimezone: true })
-		.defaultNow()
-		.notNull(),
-	updatedAt: timestamp("updated_at", { withTimezone: true })
-		.defaultNow()
-		.notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
 export const kbChunks = pgTable(
@@ -170,10 +143,7 @@ export const kbChunks = pgTable(
 	},
 	(table) => [
 		index("kb_chunks_doc_idx").on(table.docId),
-		index("kb_chunks_embedding_hnsw_idx").using(
-			"hnsw",
-			table.embedding.op("vector_cosine_ops"),
-		),
+		index("kb_chunks_embedding_hnsw_idx").using("hnsw", table.embedding.op("vector_cosine_ops")),
 	],
 );
 
@@ -191,26 +161,17 @@ export const prStates = pgTable(
 		targetBranch: text("target_branch").notNull(),
 		headSha: text("head_sha").notNull(),
 		lastReviewedSha: text("last_reviewed_sha"),
-		linkedIssues: jsonb("linked_issues")
-			.$type<StoredLinkedIssue[]>()
-			.notNull()
-			.default([]),
+		linkedIssues: jsonb("linked_issues").$type<StoredLinkedIssue[]>().notNull().default([]),
 		latestDecision: reviewDecisionEnum("latest_decision")
 			.notNull()
 			.default("requires_verification"),
 		ciState: text("ci_state"),
 		summaryMd: text("summary_md").notNull().default(""),
 		githubReviewId: text("github_review_id"),
-		updatedAt: timestamp("updated_at", { withTimezone: true })
-			.defaultNow()
-			.notNull(),
-		createdAt: timestamp("created_at", { withTimezone: true })
-			.defaultNow()
-			.notNull(),
+		updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 	},
-	(table) => [
-		uniqueIndex("pr_states_repo_pr_idx").on(table.repoId, table.prNumber),
-	],
+	(table) => [uniqueIndex("pr_states_repo_pr_idx").on(table.repoId, table.prNumber)],
 );
 
 export const reviewFindings = pgTable(
@@ -232,19 +193,12 @@ export const reviewFindings = pgTable(
 		evidence: text("evidence").notNull().default(""),
 		suggestedFix: text("suggested_fix"),
 		externalThreadId: text("external_thread_id"),
-		createdAt: timestamp("created_at", { withTimezone: true })
-			.defaultNow()
-			.notNull(),
-		updatedAt: timestamp("updated_at", { withTimezone: true })
-			.defaultNow()
-			.notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+		updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 	},
 	(table) => [
 		index("review_findings_pr_state_idx").on(table.prStateId),
-		index("review_findings_fingerprint_idx").on(
-			table.prStateId,
-			table.fingerprint,
-		),
+		index("review_findings_fingerprint_idx").on(table.prStateId, table.fingerprint),
 	],
 );
 
@@ -257,16 +211,10 @@ export const notificationChannels = pgTable("notification_channels", {
 	events: text("events")
 		.array()
 		.notNull()
-		.default(
-			sql`ARRAY['review.completed','blocker.detected','issue.missing']::text[]`,
-		),
+		.default(sql`ARRAY['review.completed','blocker.detected','issue.missing']::text[]`),
 	isActive: boolean("is_active").notNull().default(true),
-	createdAt: timestamp("created_at", { withTimezone: true })
-		.defaultNow()
-		.notNull(),
-	updatedAt: timestamp("updated_at", { withTimezone: true })
-		.defaultNow()
-		.notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
 export const auditLogs = pgTable(
@@ -279,13 +227,8 @@ export const auditLogs = pgTable(
 			onDelete: "set null",
 		}),
 		prNumber: integer("pr_number"),
-		details: jsonb("details")
-			.$type<Record<string, unknown>>()
-			.notNull()
-			.default({}),
-		createdAt: timestamp("created_at", { withTimezone: true })
-			.defaultNow()
-			.notNull(),
+		details: jsonb("details").$type<Record<string, unknown>>().notNull().default({}),
+		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 	},
 	(table) => [
 		index("audit_logs_created_at_idx").on(table.createdAt),

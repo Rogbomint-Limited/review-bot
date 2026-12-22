@@ -11,10 +11,7 @@ function deriveKey(rawKey?: string): Buffer {
 		if (getEnv().NODE_ENV === "production") {
 			throw new Error("ENCRYPTION_KEY is required in production");
 		}
-		return crypto
-			.createHash("sha256")
-			.update("dev-only-insecure-encryption-key")
-			.digest();
+		return crypto.createHash("sha256").update("dev-only-insecure-encryption-key").digest();
 	}
 
 	const decoded = Buffer.from(keyMaterial, "base64");
@@ -29,10 +26,7 @@ export function encryptSecret(plaintext: string, rawKey?: string): string {
 	const key = deriveKey(rawKey);
 	const iv = crypto.randomBytes(IV_LENGTH);
 	const cipher = crypto.createCipheriv(ALGORITHM, key, iv);
-	const encrypted = Buffer.concat([
-		cipher.update(plaintext, "utf8"),
-		cipher.final(),
-	]);
+	const encrypted = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
 	const authTag = cipher.getAuthTag();
 	// Format: v1:<iv_b64>:<tag_b64>:<ciphertext_b64>
 	return `v1:${iv.toString("base64")}:${authTag.toString("base64")}:${encrypted.toString("base64")}`;
@@ -54,10 +48,7 @@ export function decryptSecret(ciphertext: string, rawKey?: string): string {
 
 	const decipher = crypto.createDecipheriv(ALGORITHM, key, iv);
 	decipher.setAuthTag(authTag);
-	const decrypted = Buffer.concat([
-		decipher.update(encrypted),
-		decipher.final(),
-	]);
+	const decrypted = Buffer.concat([decipher.update(encrypted), decipher.final()]);
 	return decrypted.toString("utf8");
 }
 

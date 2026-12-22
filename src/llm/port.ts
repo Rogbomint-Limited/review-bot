@@ -44,15 +44,12 @@ export class TieredLlmAdapter implements LlmPort {
 
 	async completeJson(req: LlmRequest): Promise<LlmResponse> {
 		const env = getEnv();
-		const provider =
-			req.profile === "deep" ? env.LLM_DEEP_PROVIDER : env.LLM_FAST_PROVIDER;
+		const provider = req.profile === "deep" ? env.LLM_DEEP_PROVIDER : env.LLM_FAST_PROVIDER;
 		const baseUrl = (
 			req.profile === "deep" ? env.LLM_DEEP_BASE_URL : env.LLM_FAST_BASE_URL
 		).replace(/\/+$/, "");
-		const apiKey =
-			req.profile === "deep" ? env.LLM_DEEP_API_KEY : env.LLM_FAST_API_KEY;
-		const model =
-			req.profile === "deep" ? env.LLM_DEEP_MODEL : env.LLM_FAST_MODEL;
+		const apiKey = req.profile === "deep" ? env.LLM_DEEP_API_KEY : env.LLM_FAST_API_KEY;
+		const model = req.profile === "deep" ? env.LLM_DEEP_MODEL : env.LLM_FAST_MODEL;
 
 		if (!apiKey) {
 			throw new Error(`Missing API key for LLM profile "${req.profile}"`);
@@ -83,9 +80,7 @@ export class TieredLlmAdapter implements LlmPort {
 
 			if (!response.ok) {
 				const errText = await response.text().catch(() => "");
-				throw new Error(
-					`Anthropic API error (${response.status}): ${errText.slice(0, 300)}`,
-				);
+				throw new Error(`Anthropic API error (${response.status}): ${errText.slice(0, 300)}`);
 			}
 
 			const data = (await response.json()) as {
@@ -127,9 +122,7 @@ export class TieredLlmAdapter implements LlmPort {
 
 		if (!response.ok) {
 			const errText = await response.text().catch(() => "");
-			throw new Error(
-				`OpenAI-compatible API error (${response.status}): ${errText.slice(0, 300)}`,
-			);
+			throw new Error(`OpenAI-compatible API error (${response.status}): ${errText.slice(0, 300)}`);
 		}
 
 		const data = (await response.json()) as {

@@ -54,13 +54,9 @@ function decisionEmoji(decision: string): string {
 	}
 }
 
-export function formatSlackPayload(
-	event: CanonicalNotificationEvent,
-): Record<string, unknown> {
+export function formatSlackPayload(event: CanonicalNotificationEvent): Record<string, unknown> {
 	const badge = `${decisionEmoji(event.decision)} *${decisionLabel(event.decision)}*`;
-	const issueText = event.linked_issue
-		? ` · Issue: \`${event.linked_issue}\``
-		: "";
+	const issueText = event.linked_issue ? ` · Issue: \`${event.linked_issue}\`` : "";
 	return {
 		text: `[${event.repo}] PR #${event.pr_number}: ${decisionLabel(event.decision)}`,
 		blocks: [
@@ -110,17 +106,13 @@ export function formatSlackPayload(
 	};
 }
 
-export function formatTelegramMessage(
-	event: CanonicalNotificationEvent,
-): string {
+export function formatTelegramMessage(event: CanonicalNotificationEvent): string {
 	const header = `${decisionEmoji(event.decision)} <b>${escapeHtml(event.repo)}</b> — PR #${event.pr_number}`;
 	const meta = [
 		`<b>Decision:</b> ${escapeHtml(decisionLabel(event.decision))}`,
 		`<b>Branch:</b> <code>${escapeHtml(event.branch)}</code>`,
 		`<b>Blockers:</b> ${event.blocker_count}`,
-		event.linked_issue
-			? `<b>Issue:</b> <code>${escapeHtml(event.linked_issue)}</code>`
-			: null,
+		event.linked_issue ? `<b>Issue:</b> <code>${escapeHtml(event.linked_issue)}</code>` : null,
 	]
 		.filter(Boolean)
 		.join("\n");

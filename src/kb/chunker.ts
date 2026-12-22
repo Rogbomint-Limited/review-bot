@@ -32,10 +32,7 @@ export function chunkSections(
 		while (start < text.length) {
 			let end = Math.min(start + maxChars, text.length);
 			if (end < text.length) {
-				const lastBreak = Math.max(
-					text.lastIndexOf("\n\n", end),
-					text.lastIndexOf(". ", end),
-				);
+				const lastBreak = Math.max(text.lastIndexOf("\n\n", end), text.lastIndexOf(". ", end));
 				if (lastBreak > start + Math.floor(maxChars * 0.5)) {
 					end = lastBreak + 1;
 				}

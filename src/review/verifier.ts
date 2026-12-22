@@ -45,9 +45,7 @@ export function parseValidHunkLines(patch: string): ValidHunkLines {
 	return { right, left };
 }
 
-export function buildValidLineMap(
-	files: FileDiff[],
-): Map<string, ValidHunkLines> {
+export function buildValidLineMap(files: FileDiff[]): Map<string, ValidHunkLines> {
 	const map = new Map<string, ValidHunkLines>();
 	for (const file of files) {
 		map.set(file.path, parseValidHunkLines(file.patch));
@@ -106,9 +104,7 @@ export function deduplicateFindings(
 ): VerifiedFinding[] {
 	const suppressed = new Set(
 		priorFindings
-			.filter((p) =>
-				["resolved", "withdrawn", "overridden_by_admin"].includes(p.status),
-			)
+			.filter((p) => ["resolved", "withdrawn", "overridden_by_admin"].includes(p.status))
 			.map((p) => p.fingerprint),
 	);
 	const seen = new Set<string>();
@@ -151,9 +147,7 @@ export async function runBlockerEvidenceGate(params: {
 		title: b.title,
 		description: b.description,
 		evidence: b.evidence,
-		diff_hunk: b.file_path
-			? (patchByPath.get(b.file_path) ?? "").slice(0, 2000)
-			: "",
+		diff_hunk: b.file_path ? (patchByPath.get(b.file_path) ?? "").slice(0, 2000) : "",
 	}));
 
 	const userPrompt = JSON.stringify(
@@ -182,12 +176,8 @@ export async function runBlockerEvidenceGate(params: {
 			userPrompt,
 			temperature: 0.0,
 		});
-		const parsed = verifierOutputSchema.parse(
-			JSON.parse(extractJsonObject(res.text)),
-		);
-		const decisionMap = new Map(
-			parsed.decisions.map((d) => [d.fingerprint, d]),
-		);
+		const parsed = verifierOutputSchema.parse(JSON.parse(extractJsonObject(res.text)));
+		const decisionMap = new Map(parsed.decisions.map((d) => [d.fingerprint, d]));
 
 		return params.findings.flatMap((f) => {
 			if (f.severity !== "blocker") return [f];
@@ -208,10 +198,8 @@ export function reconcileVerdict(params: {
 	hasMissingIssue?: boolean;
 }): "approved" | "changes_requested" | "requires_verification" {
 	if (params.hasMissingIssue) return "requires_verification";
-	if (params.findings.some((f) => f.severity === "blocker"))
-		return "changes_requested";
-	if (params.findings.some((f) => f.source === "cross_repo"))
-		return "requires_verification";
+	if (params.findings.some((f) => f.severity === "blocker")) return "changes_requested";
+	if (params.findings.some((f) => f.source === "cross_repo")) return "requires_verification";
 	if (params.ciStatus.state === "failure") return "requires_verification";
 	return "approved";
 }

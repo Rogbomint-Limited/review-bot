@@ -14,12 +14,8 @@ export async function parseDocumentBuffer(
 	const ext = path.extname(filename).toLowerCase();
 
 	if (ext === ".pdf" || mimeType === "application/pdf") {
-		const pdfModule = (await import(
-			"pdf-parse/lib/pdf-parse.js" as string
-		)) as {
-			default?: (
-				dataBuffer: Buffer,
-			) => Promise<{ text: string; numpages: number }>;
+		const pdfModule = (await import("pdf-parse/lib/pdf-parse.js" as string)) as {
+			default?: (dataBuffer: Buffer) => Promise<{ text: string; numpages: number }>;
 		} & ((dataBuffer: Buffer) => Promise<{ text: string; numpages: number }>);
 		const pdfParse = pdfModule.default ?? pdfModule;
 		const data = await pdfParse(buffer);
@@ -39,8 +35,7 @@ export async function parseDocumentBuffer(
 
 	if (
 		ext === ".docx" ||
-		mimeType ===
-			"application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+		mimeType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 	) {
 		const result = await mammoth.extractRawText({ buffer });
 		const fullText = result.value.trim();
@@ -77,7 +72,5 @@ export function splitByMarkdownHeadings(text: string): ParsedSection[] {
 	}
 	flush();
 
-	return sections.length > 0
-		? sections
-		: [{ headingOrPage: "Document", content: text }];
+	return sections.length > 0 ? sections : [{ headingOrPage: "Document", content: text }];
 }
