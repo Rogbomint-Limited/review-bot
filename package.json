@@ -17,6 +17,8 @@
     "db:push": "drizzle-kit push",
     "test": "vitest run",
     "test:watch": "vitest",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "eval:pr": "tsx scripts/eval-pr.ts"
   },
   "dependencies": {
@@ -43,6 +45,7 @@
     "@types/pdf-parse": "^1.1.4",
     "@types/pg": "^8.11.11",
     "drizzle-kit": "^0.30.4",
+    "prettier": "^3.10.3",
     "tsx": "^4.19.2",
     "typescript": "^5.7.3",
     "vitest": "^3.0.5"
