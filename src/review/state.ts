@@ -43,17 +43,15 @@ function formatSummaryMarkdown(params: {
 	if (params.linkedIssueIds.length > 0) {
 		parts.push(`**Linked Issues:** ${params.linkedIssueIds.join(", ")}`);
 	}
-	if (params.summaries.length === 1) {
-		parts.push(params.summaries[0]);
-	} else if (params.summaries.length > 1) {
-		const uniqueSummaries = [...new Set(params.summaries.map((s) => s.trim()).filter(Boolean))];
-		if (uniqueSummaries.length === 1) {
-			parts.push(uniqueSummaries[0]);
-		} else {
-			parts.push(
-				`Reviewed **${uniqueSummaries.length} bundles** across this PR.\n\n<details>\n<summary>Per-bundle summary notes (${uniqueSummaries.length})</summary>\n\n${uniqueSummaries.map((s, idx) => `**Bundle ${idx + 1}:** ${s}`).join("\n\n")}\n\n</details>`,
-			);
-		}
+	const uniqueSummaries = [
+		...new Set(params.summaries.map((s) => s.trim()).filter(Boolean)),
+	];
+	if (uniqueSummaries.length === 1) {
+		parts.push(uniqueSummaries[0]);
+	} else if (uniqueSummaries.length > 1) {
+		parts.push(
+			`Reviewed **${uniqueSummaries.length} bundles** across this PR.\n\n<details>\n<summary>Per-bundle summary notes (${uniqueSummaries.length})</summary>\n\n${uniqueSummaries.map((s, idx) => `**Bundle ${idx + 1}:** ${s}`).join("\n\n")}\n\n</details>`,
+		);
 	}
 	if (params.implemented.length > 0) {
 		const uniqueImplemented = [
