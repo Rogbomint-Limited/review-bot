@@ -122,6 +122,14 @@ jobs:
             exit 1
           fi
 
+          # Push Drizzle schema changes using the builder stage (has drizzle-kit)
+          docker build --target builder -t pr-review-bot-migrator .
+          docker run --rm \
+            --network shared-network \
+            --env-file .env \
+            pr-review-bot-migrator \
+            pnpm db:push --force
+
           # Build and launch containers
           export APP_VERSION=${{ steps.package-version.outputs.version }}
           docker compose -f compose.prod.yaml build

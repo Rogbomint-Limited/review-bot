@@ -44,9 +44,14 @@ export function RepositoriesView() {
   }, []);
 
   const loadDeps = async (repo: RepoItem) => {
+    setError(null);
     setSelectedRepo(repo);
-    const data = await apiFetch<RepoDependencyItem[]>(`/admin/api/repos/${repo.id}/dependencies`);
-    setDeps(data);
+    try {
+      const data = await apiFetch<RepoDependencyItem[]>(`/admin/api/repos/${repo.id}/dependencies`);
+      setDeps(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load dependencies');
+    }
   };
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -81,21 +86,31 @@ export function RepositoriesView() {
   const handleAddDep = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedRepo || !depForm.targetRepoId) return;
-    await apiFetch(`/admin/api/repos/${selectedRepo.id}/dependencies`, {
-      method: 'POST',
-      body: JSON.stringify(depForm),
-    });
-    setDepForm({ targetRepoId: '', relationship: 'calls_http_api', contractHint: '' });
-    await loadDeps(selectedRepo);
+    setError(null);
+    try {
+      await apiFetch(`/admin/api/repos/${selectedRepo.id}/dependencies`, {
+        method: 'POST',
+        body: JSON.stringify(depForm),
+      });
+      setDepForm({ targetRepoId: '', relationship: 'calls_http_api', contractHint: '' });
+      await loadDeps(selectedRepo);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to add dependency');
+    }
   };
 
   const handleDeleteRepo = async (id: string) => {
-    await apiFetch(`/admin/api/repos/${id}`, { method: 'DELETE' });
-    if (selectedRepo?.id === id) {
-      setSelectedRepo(null);
-      setDeps([]);
+    setError(null);
+    try {
+      await apiFetch(`/admin/api/repos/${id}`, { method: 'DELETE' });
+      if (selectedRepo?.id === id) {
+        setSelectedRepo(null);
+        setDeps([]);
+      }
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete repository');
     }
-    await load();
   };
 
   return (
@@ -118,16 +133,24 @@ export function RepositoriesView() {
         </button>
       </div>
 
+      {error && (
+        <div className="flex items-center justify-between rounded-md border border-[#F98080] bg-[#FDE8E8] px-3 py-2 text-[13px] text-[#9B1C1C] dark:border-[#DC2626] dark:bg-[#7F1D1D]/40 dark:text-[#FECACA]">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => setError(null)}
+            className="ml-3 text-[12px] font-medium underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {showAdd && (
         <form
           onSubmit={(e) => void handleCreate(e)}
           className="shadow-card space-y-4 rounded-lg border border-[#E2E8F0] bg-white p-5 dark:border-[#1E293B] dark:bg-[#111827]"
         >
-          {error && (
-            <div className="rounded-md border border-[#F98080] bg-[#FDE8E8] px-3 py-2 text-[13px] text-[#9B1C1C] dark:border-[#DC2626] dark:bg-[#7F1D1D]/40 dark:text-[#FECACA]">
-              {error}
-            </div>
-          )}
           <div className="grid gap-4 md:grid-cols-2">
             <div>
               <label className="mb-1 block text-[12px] font-medium text-[#475569] dark:text-[#94A3B8]">
@@ -310,10 +333,15 @@ export function RepositoriesView() {
                   </div>
                   <button
                     onClick={async () => {
-                      await apiFetch(`/admin/api/repos/${selectedRepo.id}/dependencies/${d.id}`, {
-                        method: 'DELETE',
-                      });
-                      await loadDeps(selectedRepo);
+                      setError(null);
+                      try {
+                        await apiFetch(`/admin/api/repos/${selectedRepo.id}/dependencies/${d.id}`, {
+                          method: 'DELETE',
+                        });
+                        await loadDeps(selectedRepo);
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : 'Failed to remove dependency');
+                      }
                     }}
                     className="text-[#9B1C1C] hover:underline"
                   >
