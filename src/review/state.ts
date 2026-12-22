@@ -49,14 +49,14 @@ function formatSummaryMarkdown(params: {
 	}
 	if (params.implemented.length > 0) {
 		const uniqueImplemented = [...new Set(params.implemented.map((i) => i.trim()).filter(Boolean))];
-		const maxVisible = 8;
+		const maxVisible = 5;
 		if (uniqueImplemented.length <= maxVisible) {
 			parts.push(`### Implemented Correctly\n${uniqueImplemented.map((i) => `- ${i}`).join("\n")}`);
 		} else {
 			const top = uniqueImplemented.slice(0, maxVisible);
-			const rest = uniqueImplemented.slice(maxVisible);
+			const remaining = uniqueImplemented.length - maxVisible;
 			parts.push(
-				`### Implemented Correctly\n${top.map((i) => `- ${i}`).join("\n")}\n\n<details>\n<summary>Show ${rest.length} more verified items</summary>\n\n${rest.map((i) => `- ${i}`).join("\n")}\n\n</details>`,
+				`### Implemented Correctly\n${top.map((i) => `- ${i}`).join("\n")}\n\n*(+${remaining} more verified items omitted)*`,
 			);
 		}
 	}
