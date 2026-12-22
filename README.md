@@ -130,3 +130,12 @@ scripts/       # Shadow eval CLI (eval-pr.ts)
 tests/         # Vitest unit & API smoke tests
 docker/        # Postgres pgvector init SQL
 ```
+
+## License
+
+This project is licensed under the **[Elastic License 2.0 (ELv2)](./LICENSE)** (source-available).
+
+- **Allowed:** Individuals and companies may freely use, copy, distribute, and modify this software subject to the limitations in the license.
+- **Not allowed:** You may not provide this software to third parties as a hosted or managed service (SaaS), circumvent any license key functionality, or alter/remove licensing or copyright notices.
+
+For commercial or reseller licensing inquiries, contact the repository maintainers.
