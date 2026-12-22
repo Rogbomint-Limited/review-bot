@@ -166,6 +166,7 @@ export const prStates = pgTable(
 			.notNull()
 			.default("requires_verification"),
 		ciState: text("ci_state"),
+		modelProfile: modelProfileEnum("model_profile"),
 		summaryMd: text("summary_md").notNull().default(""),
 		githubReviewId: text("github_review_id"),
 		updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),

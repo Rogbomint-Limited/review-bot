@@ -201,6 +201,7 @@ export function ReviewsView() {
 								<th className="px-4 py-2.5">Pull request</th>
 								<th className="px-4 py-2.5">Branch</th>
 								<th className="px-4 py-2.5">Decision</th>
+								<th className="px-4 py-2.5">Model</th>
 								<th className="px-4 py-2.5">Blockers</th>
 								<th className="px-4 py-2.5">Reviewed SHA</th>
 								<th className="px-4 py-2.5">Updated</th>
@@ -210,14 +211,14 @@ export function ReviewsView() {
 						<tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
 							{loading && (
 								<tr>
-									<td colSpan={7} className="px-4 py-8 text-center text-[#64748B]">
+									<td colSpan={8} className="px-4 py-8 text-center text-[#64748B]">
 										Loading reviews...
 									</td>
 								</tr>
 							)}
 							{!loading && filtered.length === 0 && (
 								<tr>
-									<td colSpan={7} className="px-4 py-8 text-center text-[#64748B]">
+									<td colSpan={8} className="px-4 py-8 text-center text-[#64748B]">
 										No pull requests reviewed yet. Connect a repository and open a PR to get
 										started.
 									</td>
@@ -244,6 +245,21 @@ export function ReviewsView() {
 									</td>
 									<td className="px-4 py-3">
 										<DecisionPill decision={pr.latestDecision} />
+									</td>
+									<td className="px-4 py-3">
+										{pr.modelProfile ? (
+											<span
+												className={`inline-flex rounded border px-1.5 py-0.5 font-mono text-[11px] font-medium ${
+													pr.modelProfile === "deep"
+														? "border-[#93C5FD] bg-[#DBEAFE] text-[#1E40AF] dark:border-[#3B82F6] dark:bg-[#1E3A8A]/60 dark:text-[#BFDBFE]"
+														: "border-[#E2E8F0] bg-[#F1F5F9] text-[#475569] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#CBD5E1]"
+												}`}
+											>
+												{pr.modelProfile}
+											</span>
+										) : (
+											<span className="font-mono text-[12px] text-[#64748B]">—</span>
+										)}
 									</td>
 									<td className="tabular-nums px-4 py-3 font-medium">
 										<span
@@ -312,6 +328,17 @@ export function ReviewsView() {
 								</h2>
 								<div className="mt-2 flex flex-wrap items-center gap-2">
 									<DecisionPill decision={selected.latestDecision} />
+									{selected.modelProfile && (
+										<span
+											className={`inline-flex rounded border px-1.5 py-0.5 font-mono text-[11px] font-medium ${
+												selected.modelProfile === "deep"
+													? "border-[#93C5FD] bg-[#DBEAFE] text-[#1E40AF] dark:border-[#3B82F6] dark:bg-[#1E3A8A]/60 dark:text-[#BFDBFE]"
+													: "border-[#E2E8F0] bg-[#F1F5F9] text-[#475569] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#CBD5E1]"
+											}`}
+										>
+											{selected.modelProfile}
+										</span>
+									)}
 									<span className="font-mono text-[12px] text-[#64748B]">
 										SHA: {(selected.lastReviewedSha || selected.headSha).slice(0, 7)}
 									</span>
@@ -392,9 +419,7 @@ export function ReviewsView() {
 												const aOpen = a.status === "open" ? 0 : 1;
 												const bOpen = b.status === "open" ? 0 : 1;
 												if (aOpen !== bOpen) return aOpen - bOpen;
-												return (
-													new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-												);
+												return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
 											})
 											.map((f) => {
 												const createdMs = new Date(f.createdAt).getTime();

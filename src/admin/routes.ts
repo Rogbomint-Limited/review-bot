@@ -465,6 +465,7 @@ export async function registerAdminRoutes(app: FastifyInstance): Promise<void> {
 					linkedIssues: prStates.linkedIssues,
 					latestDecision: prStates.latestDecision,
 					ciState: prStates.ciState,
+					modelProfile: prStates.modelProfile,
 					summaryMd: prStates.summaryMd,
 					updatedAt: prStates.updatedAt,
 				})
