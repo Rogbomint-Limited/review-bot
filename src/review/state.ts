@@ -233,6 +233,7 @@ export async function processReviewPrJob(
 	const allCrossRepoNotes: string[] = [];
 	const allResolvedIds = new Set<string>();
 	const allFindings = [];
+	let modelProfileUsed: "fast" | "deep" = "fast";
 	let lastContext = null;
 
 	for (const bundle of bundles) {
@@ -246,7 +247,7 @@ export async function processReviewPrJob(
 		});
 		lastContext = context;
 
-		const { output } = await runReviewerOnBundle({
+		const { output, profileUsed } = await runReviewerOnBundle({
 			repo,
 			pr,
 			bundle,
@@ -254,6 +255,10 @@ export async function processReviewPrJob(
 			isDelta: gate.isDelta,
 			llm,
 		});
+
+		if (profileUsed === "deep") {
+			modelProfileUsed = "deep";
+		}
 
 		if (output.summary_md) allSummaries.push(output.summary_md);
 		allImplemented.push(...output.implemented_correctly);
@@ -330,6 +335,7 @@ export async function processReviewPrJob(
 			})),
 			latestDecision: finalVerdict,
 			ciState: ciStatus.state,
+			modelProfile: modelProfileUsed,
 			summaryMd,
 			githubReviewId: reviewId,
 			updatedAt: new Date(),
@@ -354,6 +360,7 @@ export async function processReviewPrJob(
 				})),
 				latestDecision: finalVerdict,
 				ciState: ciStatus.state,
+				modelProfile: modelProfileUsed,
 				summaryMd,
 				githubReviewId: reviewId,
 				updatedAt: new Date(),
@@ -407,6 +414,7 @@ export async function processReviewPrJob(
 			headSha: pr.headSha,
 			isDelta: gate.isDelta,
 			bundleCount: bundles.length,
+			modelProfile: modelProfileUsed,
 			verdict: finalVerdict,
 			blockerCount,
 			findingCount: verifiedFindings.length,

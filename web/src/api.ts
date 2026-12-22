@@ -73,6 +73,8 @@ export interface ReviewFindingItem {
 	description: string;
 	evidence: string;
 	suggestedFix: string | null;
+	createdAt: string;
+	updatedAt: string;
 }
 
 export interface PrItem {
@@ -94,6 +96,7 @@ export interface PrItem {
 	}[];
 	latestDecision: "approved" | "changes_requested" | "requires_verification" | "overridden";
 	ciState: string | null;
+	modelProfile: "fast" | "deep" | null;
 	summaryMd: string;
 	openBlockers: number;
 	findings: ReviewFindingItem[];

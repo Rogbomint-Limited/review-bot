@@ -201,6 +201,7 @@ export function ReviewsView() {
 								<th className="px-4 py-2.5">Pull request</th>
 								<th className="px-4 py-2.5">Branch</th>
 								<th className="px-4 py-2.5">Decision</th>
+								<th className="px-4 py-2.5">Model</th>
 								<th className="px-4 py-2.5">Blockers</th>
 								<th className="px-4 py-2.5">Reviewed SHA</th>
 								<th className="px-4 py-2.5">Updated</th>
@@ -210,14 +211,14 @@ export function ReviewsView() {
 						<tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
 							{loading && (
 								<tr>
-									<td colSpan={7} className="px-4 py-8 text-center text-[#64748B]">
+									<td colSpan={8} className="px-4 py-8 text-center text-[#64748B]">
 										Loading reviews...
 									</td>
 								</tr>
 							)}
 							{!loading && filtered.length === 0 && (
 								<tr>
-									<td colSpan={7} className="px-4 py-8 text-center text-[#64748B]">
+									<td colSpan={8} className="px-4 py-8 text-center text-[#64748B]">
 										No pull requests reviewed yet. Connect a repository and open a PR to get
 										started.
 									</td>
@@ -244,6 +245,21 @@ export function ReviewsView() {
 									</td>
 									<td className="px-4 py-3">
 										<DecisionPill decision={pr.latestDecision} />
+									</td>
+									<td className="px-4 py-3">
+										{pr.modelProfile ? (
+											<span
+												className={`inline-flex rounded border px-1.5 py-0.5 font-mono text-[11px] font-medium ${
+													pr.modelProfile === "deep"
+														? "border-[#93C5FD] bg-[#DBEAFE] text-[#1E40AF] dark:border-[#3B82F6] dark:bg-[#1E3A8A]/60 dark:text-[#BFDBFE]"
+														: "border-[#E2E8F0] bg-[#F1F5F9] text-[#475569] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#CBD5E1]"
+												}`}
+											>
+												{pr.modelProfile}
+											</span>
+										) : (
+											<span className="font-mono text-[12px] text-[#64748B]">—</span>
+										)}
 									</td>
 									<td className="tabular-nums px-4 py-3 font-medium">
 										<span
@@ -312,6 +328,17 @@ export function ReviewsView() {
 								</h2>
 								<div className="mt-2 flex flex-wrap items-center gap-2">
 									<DecisionPill decision={selected.latestDecision} />
+									{selected.modelProfile && (
+										<span
+											className={`inline-flex rounded border px-1.5 py-0.5 font-mono text-[11px] font-medium ${
+												selected.modelProfile === "deep"
+													? "border-[#93C5FD] bg-[#DBEAFE] text-[#1E40AF] dark:border-[#3B82F6] dark:bg-[#1E3A8A]/60 dark:text-[#BFDBFE]"
+													: "border-[#E2E8F0] bg-[#F1F5F9] text-[#475569] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#CBD5E1]"
+											}`}
+										>
+											{selected.modelProfile}
+										</span>
+									)}
 									<span className="font-mono text-[12px] text-[#64748B]">
 										SHA: {(selected.lastReviewedSha || selected.headSha).slice(0, 7)}
 									</span>
@@ -387,55 +414,85 @@ export function ReviewsView() {
 									<p className="text-[13px] text-[#64748B]">No findings recorded for this PR.</p>
 								) : (
 									<div className="space-y-2.5">
-										{selected.findings.map((f) => (
-											<div
-												key={f.id}
-												className="rounded-md border border-[#E2E8F0] bg-white p-3 text-[12px] dark:border-[#1E293B] dark:bg-[#0F172A]"
-											>
-												<div className="flex items-center justify-between gap-2">
-													<div className="flex items-center gap-1.5">
-														<SeverityPill severity={f.severity} />
-														<span className="font-mono text-[11px] text-[#64748B]">{f.source}</span>
+										{[...selected.findings]
+											.sort((a, b) => {
+												const aOpen = a.status === "open" ? 0 : 1;
+												const bOpen = b.status === "open" ? 0 : 1;
+												if (aOpen !== bOpen) return aOpen - bOpen;
+												return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+											})
+											.map((f) => {
+												const createdMs = new Date(f.createdAt).getTime();
+												const updatedMs = new Date(f.updatedAt).getTime();
+												const showUpdated = updatedMs - createdMs > 60_000;
+												return (
+													<div
+														key={f.id}
+														className="rounded-md border border-[#E2E8F0] bg-white p-3 text-[12px] dark:border-[#1E293B] dark:bg-[#0F172A]"
+													>
+														<div className="flex items-center justify-between gap-2">
+															<div className="flex items-center gap-1.5">
+																<SeverityPill severity={f.severity} />
+																<span className="font-mono text-[11px] text-[#64748B]">
+																	{f.source}
+																</span>
+															</div>
+															<span className="font-mono text-[11px] text-[#64748B]">
+																{f.status}
+															</span>
+														</div>
+														<div className="mt-1.5 font-medium text-[#0F172A] dark:text-[#F1F5F9]">
+															{f.title}
+														</div>
+														{f.filePath && (
+															<div className="mt-0.5 font-mono text-[11px] text-[#475569] dark:text-[#94A3B8]">
+																{f.filePath}
+																{f.line ? `:${f.line}` : ""}
+															</div>
+														)}
+														{f.description && (
+															<p className="mt-1 text-[#475569] dark:text-[#94A3B8]">
+																{f.description}
+															</p>
+														)}
+														{f.evidence && (
+															<p className="mt-1 italic text-[#64748B]">Evidence: {f.evidence}</p>
+														)}
+														<div className="tabular-nums mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#64748B]">
+															<span className="flex flex-wrap items-center gap-1.5">
+																<span title={new Date(f.createdAt).toLocaleString()}>
+																	{formatRelativeTime(f.createdAt)}
+																</span>
+																{showUpdated && (
+																	<span title={new Date(f.updatedAt).toLocaleString()}>
+																		· Updated {formatRelativeTime(f.updatedAt)}
+																	</span>
+																)}
+															</span>
+															{f.status === "open" && (
+																<div className="flex gap-2">
+																	<button
+																		disabled={busy}
+																		onClick={() => void overrideFinding(selected, f.id, "resolved")}
+																		className="font-medium text-[#03543F] hover:underline dark:text-[#6EE7B7]"
+																	>
+																		Mark resolved
+																	</button>
+																	<button
+																		disabled={busy}
+																		onClick={() =>
+																			void overrideFinding(selected, f.id, "overridden_by_admin")
+																		}
+																		className="font-medium text-[#2563EB] hover:underline"
+																	>
+																		Override
+																	</button>
+																</div>
+															)}
+														</div>
 													</div>
-													<span className="font-mono text-[11px] text-[#64748B]">{f.status}</span>
-												</div>
-												<div className="mt-1.5 font-medium text-[#0F172A] dark:text-[#F1F5F9]">
-													{f.title}
-												</div>
-												{f.filePath && (
-													<div className="mt-0.5 font-mono text-[11px] text-[#475569] dark:text-[#94A3B8]">
-														{f.filePath}
-														{f.line ? `:${f.line}` : ""}
-													</div>
-												)}
-												{f.description && (
-													<p className="mt-1 text-[#475569] dark:text-[#94A3B8]">{f.description}</p>
-												)}
-												{f.evidence && (
-													<p className="mt-1 italic text-[#64748B]">Evidence: {f.evidence}</p>
-												)}
-												{f.status === "open" && (
-													<div className="mt-2 flex gap-2">
-														<button
-															disabled={busy}
-															onClick={() => void overrideFinding(selected, f.id, "resolved")}
-															className="text-[11px] font-medium text-[#03543F] hover:underline dark:text-[#6EE7B7]"
-														>
-															Mark resolved
-														</button>
-														<button
-															disabled={busy}
-															onClick={() =>
-																void overrideFinding(selected, f.id, "overridden_by_admin")
-															}
-															className="text-[11px] font-medium text-[#2563EB] hover:underline"
-														>
-															Override
-														</button>
-													</div>
-												)}
-											</div>
-										))}
+												);
+											})}
 									</div>
 								)}
 							</div>
