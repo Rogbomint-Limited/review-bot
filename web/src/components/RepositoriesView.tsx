@@ -1,4 +1,4 @@
-import { Link2, Plus, Trash2 } from 'lucide-react';
+import { Link2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { apiFetch, type RepoDependencyItem, type RepoItem } from '../api';
 
@@ -8,6 +8,7 @@ export function RepositoriesView() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showAdd, setShowAdd] = useState(false);
+  const [editingRepoId, setEditingRepoId] = useState<string | null>(null);
   const [selectedRepo, setSelectedRepo] = useState<RepoItem | null>(null);
   const [deps, setDeps] = useState<RepoDependencyItem[]>([]);
 
@@ -54,27 +55,67 @@ export function RepositoriesView() {
     }
   };
 
+  const resetForm = () => {
+    setEditingRepoId(null);
+    setShowAdd(false);
+    setForm({
+      fullName: '',
+      provider: 'github',
+      installationId: '',
+      token: '',
+      watchedBranches: 'dev',
+      ignoredPaths: '**/*.lock, **/dist/**, **/*.min.js',
+      policyInstructions: '',
+      requireLinkedIssue: true,
+      defaultModelProfile: 'fast',
+    });
+  };
+
+  const startEdit = (repo: RepoItem) => {
+    setError(null);
+    setEditingRepoId(repo.id);
+    setForm({
+      fullName: repo.fullName,
+      provider: repo.provider,
+      installationId: repo.installationId ?? '',
+      token: '',
+      watchedBranches: repo.watchedBranches.join(', '),
+      ignoredPaths: repo.ignoredPaths.join(', '),
+      policyInstructions: repo.policyInstructions,
+      requireLinkedIssue: repo.requireLinkedIssue,
+      defaultModelProfile: repo.defaultModelProfile,
+    });
+    setShowAdd(true);
+  };
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setSaving(true);
     try {
-      await apiFetch('/admin/api/repos', {
-        method: 'POST',
-        body: JSON.stringify({
-          fullName: form.fullName.trim(),
-          provider: form.provider,
-          installationId: form.installationId.trim() || null,
-          token: form.token.trim() || undefined,
-          watchedBranches: form.watchedBranches.split(',').map((s) => s.trim()).filter(Boolean),
-          ignoredPaths: form.ignoredPaths.split(',').map((s) => s.trim()).filter(Boolean),
-          policyInstructions: form.policyInstructions,
-          requireLinkedIssue: form.requireLinkedIssue,
-          defaultModelProfile: form.defaultModelProfile,
-        }),
-      });
-      setShowAdd(false);
-      setForm({ ...form, fullName: '', installationId: '', token: '', policyInstructions: '' });
+      const payload = {
+        fullName: form.fullName.trim(),
+        provider: form.provider,
+        installationId: form.installationId.trim() || null,
+        ...(form.token.trim() ? { token: form.token.trim() } : {}),
+        watchedBranches: form.watchedBranches.split(',').map((s) => s.trim()).filter(Boolean),
+        ignoredPaths: form.ignoredPaths.split(',').map((s) => s.trim()).filter(Boolean),
+        policyInstructions: form.policyInstructions,
+        requireLinkedIssue: form.requireLinkedIssue,
+        defaultModelProfile: form.defaultModelProfile,
+      };
+      if (editingRepoId) {
+        await apiFetch(`/admin/api/repos/${editingRepoId}`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        });
+      } else {
+        await apiFetch('/admin/api/repos', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+      }
+      resetForm();
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save repository');
@@ -125,7 +166,7 @@ export function RepositoriesView() {
           </p>
         </div>
         <button
-          onClick={() => setShowAdd((v) => !v)}
+          onClick={() => (showAdd ? resetForm() : setShowAdd(true))}
           className="inline-flex items-center gap-1.5 rounded-md bg-[#2563EB] px-3 py-1.5 text-[13px] font-medium text-white hover:bg-[#1D4ED8]"
         >
           <Plus className="h-4 w-4" />
@@ -237,7 +278,7 @@ export function RepositoriesView() {
           <div className="flex justify-end gap-2">
             <button
               type="button"
-              onClick={() => setShowAdd(false)}
+              onClick={resetForm}
               className="rounded-md border border-[#E2E8F0] px-3 py-1.5 text-[13px] font-medium dark:border-[#334155]"
             >
               Cancel
@@ -247,7 +288,7 @@ export function RepositoriesView() {
               disabled={saving}
               className="rounded-md bg-[#2563EB] px-4 py-1.5 text-[13px] font-medium text-white hover:bg-[#1D4ED8] disabled:opacity-50"
             >
-              {saving ? 'Saving...' : 'Save Repository'}
+              {saving ? 'Saving...' : editingRepoId ? 'Update Repository' : 'Save Repository'}
             </button>
           </div>
         </form>
@@ -291,6 +332,14 @@ export function RepositoriesView() {
                 </td>
                 <td className="px-4 py-3 text-right">
                   <div className="inline-flex items-center gap-3">
+                    <button
+                      onClick={() => startEdit(repo)}
+                      className="inline-flex items-center gap-1 text-[12px] font-medium text-[#475569] hover:text-[#2563EB] dark:text-[#94A3B8]"
+                      title="Edit repository"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      Edit
+                    </button>
                     <button
                       onClick={() => void loadDeps(repo)}
                       className="inline-flex items-center gap-1 text-[12px] font-medium text-[#2563EB] hover:underline"
