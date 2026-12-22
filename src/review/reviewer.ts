@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { logger } from '../config/logger.js';
 import { extractJsonObject, type LlmPort, type ModelProfile } from '../llm/port.js';
 import type { ChangeRequest, RepoConfig } from '../providers/types.js';
 import type { ReviewBundle } from './bundler.js';
@@ -117,6 +118,62 @@ export function buildReviewerUserPrompt(params: {
     .join('\n');
 }
 
+function normalizeReviewPayload(raw: unknown): Record<string, unknown> {
+  let obj: Record<string, unknown> =
+    raw && typeof raw === 'object' && !Array.isArray(raw) ? { ...(raw as Record<string, unknown>) } : {};
+
+  // Unwrap common single-key wrapper objects (e.g. { review: { ... } } or { result: { ... } })
+  const wrapperKeys = ['review', 'result', 'output', 'data'];
+  if (!obj.verdict && !obj.summary_md) {
+    for (const key of wrapperKeys) {
+      const inner = obj[key];
+      if (inner && typeof inner === 'object' && !Array.isArray(inner)) {
+        obj = { ...(inner as Record<string, unknown>) };
+        break;
+      }
+    }
+  }
+
+  // Common key aliases from OpenAI-compatible / reasoning models
+  if (!obj.verdict && typeof obj.decision === 'string') {
+    obj.verdict = obj.decision;
+  }
+  if (!obj.summary_md && typeof obj.summary === 'string') {
+    obj.summary_md = obj.summary;
+  }
+  if (!obj.findings && Array.isArray(obj.issues)) {
+    obj.findings = obj.issues;
+  }
+
+  const findings = Array.isArray(obj.findings) ? obj.findings : [];
+  if (!obj.verdict) {
+    const hasBlocker = findings.some(
+      (f) => f && typeof f === 'object' && (f as Record<string, unknown>).severity === 'blocker',
+    );
+    obj.verdict = hasBlocker ? 'changes_requested' : 'approved';
+  }
+  if (typeof obj.summary_md !== 'string') {
+    obj.summary_md = '';
+  }
+
+  return obj;
+}
+
+export function parseReviewOutput(rawText: string, model?: string): ReviewOutput {
+  const jsonStr = extractJsonObject(rawText);
+  try {
+    const raw = JSON.parse(jsonStr);
+    const normalized = normalizeReviewPayload(raw);
+    return reviewOutputSchema.parse(normalized);
+  } catch (err) {
+    logger.warn(
+      { model, rawPreview: rawText.slice(0, 800), err },
+      'Reviewer LLM output failed JSON/schema validation',
+    );
+    throw err;
+  }
+}
+
 export async function runReviewerOnBundle(params: {
   repo: RepoConfig;
   pr: ChangeRequest;
@@ -138,7 +195,7 @@ export async function runReviewerOnBundle(params: {
 
   let totalIn = res.inputTokens;
   let totalOut = res.outputTokens;
-  let parsed = reviewOutputSchema.parse(JSON.parse(extractJsonObject(res.text)));
+  let parsed = parseReviewOutput(res.text, res.model);
 
   // Auto-escalate fast -> deep if a potential blocker against issue AC or KB policy is detected
   const shouldEscalate =
@@ -157,7 +214,7 @@ export async function runReviewerOnBundle(params: {
     });
     totalIn += res.inputTokens;
     totalOut += res.outputTokens;
-    parsed = reviewOutputSchema.parse(JSON.parse(extractJsonObject(res.text)));
+    parsed = parseReviewOutput(res.text, res.model);
   }
 
   return {
