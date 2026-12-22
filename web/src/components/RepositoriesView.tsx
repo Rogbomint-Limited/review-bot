@@ -1,160 +1,178 @@
-import { Link2, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { apiFetch, type RepoDependencyItem, type RepoItem } from '../api';
+import { Link2, Pencil, Plus, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { apiFetch, type RepoDependencyItem, type RepoItem } from "../api";
 
 export function RepositoriesView() {
-  const [repos, setRepos] = useState<RepoItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [showAdd, setShowAdd] = useState(false);
-  const [editingRepoId, setEditingRepoId] = useState<string | null>(null);
-  const [selectedRepo, setSelectedRepo] = useState<RepoItem | null>(null);
-  const [deps, setDeps] = useState<RepoDependencyItem[]>([]);
+	const [repos, setRepos] = useState<RepoItem[]>([]);
+	const [loading, setLoading] = useState(true);
+	const [saving, setSaving] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+	const [showAdd, setShowAdd] = useState(false);
+	const [editingRepoId, setEditingRepoId] = useState<string | null>(null);
+	const [selectedRepo, setSelectedRepo] = useState<RepoItem | null>(null);
+	const [deps, setDeps] = useState<RepoDependencyItem[]>([]);
 
-  const [form, setForm] = useState({
-    fullName: '',
-    provider: 'github' as 'github' | 'gitlab' | 'bitbucket',
-    installationId: '',
-    token: '',
-    watchedBranches: 'dev',
-    ignoredPaths: '**/*.lock, **/dist/**, **/*.min.js',
-    policyInstructions: '',
-    requireLinkedIssue: true,
-    defaultModelProfile: 'fast' as 'fast' | 'deep',
-  });
+	const [form, setForm] = useState({
+		fullName: "",
+		provider: "github" as "github" | "gitlab" | "bitbucket",
+		installationId: "",
+		token: "",
+		watchedBranches: "dev",
+		ignoredPaths: "**/*.lock, **/dist/**, **/*.min.js",
+		policyInstructions: "",
+		requireLinkedIssue: true,
+		defaultModelProfile: "fast" as "fast" | "deep",
+	});
 
-  const [depForm, setDepForm] = useState({
-    targetRepoId: '',
-    relationship: 'calls_http_api',
-    contractHint: '',
-  });
+	const [depForm, setDepForm] = useState({
+		targetRepoId: "",
+		relationship: "calls_http_api",
+		contractHint: "",
+	});
 
-  const load = async () => {
-    setLoading(true);
-    try {
-      const data = await apiFetch<RepoItem[]>('/admin/api/repos');
-      setRepos(data);
-    } finally {
-      setLoading(false);
-    }
-  };
+	const load = async () => {
+		setLoading(true);
+		try {
+			const data = await apiFetch<RepoItem[]>("/admin/api/repos");
+			setRepos(data);
+		} finally {
+			setLoading(false);
+		}
+	};
 
-  useEffect(() => {
-    void load();
-  }, []);
+	useEffect(() => {
+		void load();
+	}, []);
 
-  const loadDeps = async (repo: RepoItem) => {
-    setError(null);
-    setSelectedRepo(repo);
-    try {
-      const data = await apiFetch<RepoDependencyItem[]>(`/admin/api/repos/${repo.id}/dependencies`);
-      setDeps(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load dependencies');
-    }
-  };
+	const loadDeps = async (repo: RepoItem) => {
+		setError(null);
+		setSelectedRepo(repo);
+		try {
+			const data = await apiFetch<RepoDependencyItem[]>(
+				`/admin/api/repos/${repo.id}/dependencies`,
+			);
+			setDeps(data);
+		} catch (err) {
+			setError(
+				err instanceof Error ? err.message : "Failed to load dependencies",
+			);
+		}
+	};
 
-  const resetForm = () => {
-    setEditingRepoId(null);
-    setShowAdd(false);
-    setForm({
-      fullName: '',
-      provider: 'github',
-      installationId: '',
-      token: '',
-      watchedBranches: 'dev',
-      ignoredPaths: '**/*.lock, **/dist/**, **/*.min.js',
-      policyInstructions: '',
-      requireLinkedIssue: true,
-      defaultModelProfile: 'fast',
-    });
-  };
+	const resetForm = () => {
+		setEditingRepoId(null);
+		setShowAdd(false);
+		setForm({
+			fullName: "",
+			provider: "github",
+			installationId: "",
+			token: "",
+			watchedBranches: "dev",
+			ignoredPaths: "**/*.lock, **/dist/**, **/*.min.js",
+			policyInstructions: "",
+			requireLinkedIssue: true,
+			defaultModelProfile: "fast",
+		});
+	};
 
-  const startEdit = (repo: RepoItem) => {
-    setError(null);
-    setEditingRepoId(repo.id);
-    setForm({
-      fullName: repo.fullName,
-      provider: repo.provider,
-      installationId: repo.installationId ?? '',
-      token: '',
-      watchedBranches: repo.watchedBranches.join(', '),
-      ignoredPaths: repo.ignoredPaths.join(', '),
-      policyInstructions: repo.policyInstructions,
-      requireLinkedIssue: repo.requireLinkedIssue,
-      defaultModelProfile: repo.defaultModelProfile,
-    });
-    setShowAdd(true);
-  };
+	const startEdit = (repo: RepoItem) => {
+		setError(null);
+		setEditingRepoId(repo.id);
+		setForm({
+			fullName: repo.fullName,
+			provider: repo.provider,
+			installationId: repo.installationId ?? "",
+			token: "",
+			watchedBranches: repo.watchedBranches.join(", "),
+			ignoredPaths: repo.ignoredPaths.join(", "),
+			policyInstructions: repo.policyInstructions,
+			requireLinkedIssue: repo.requireLinkedIssue,
+			defaultModelProfile: repo.defaultModelProfile,
+		});
+		setShowAdd(true);
+	};
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setSaving(true);
-    try {
-      const payload = {
-        fullName: form.fullName.trim(),
-        provider: form.provider,
-        installationId: form.installationId.trim() || null,
-        ...(form.token.trim() ? { token: form.token.trim() } : {}),
-        watchedBranches: form.watchedBranches.split(',').map((s) => s.trim()).filter(Boolean),
-        ignoredPaths: form.ignoredPaths.split(',').map((s) => s.trim()).filter(Boolean),
-        policyInstructions: form.policyInstructions,
-        requireLinkedIssue: form.requireLinkedIssue,
-        defaultModelProfile: form.defaultModelProfile,
-      };
-      if (editingRepoId) {
-        await apiFetch(`/admin/api/repos/${editingRepoId}`, {
-          method: 'PATCH',
-          body: JSON.stringify(payload),
-        });
-      } else {
-        await apiFetch('/admin/api/repos', {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        });
-      }
-      resetForm();
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save repository');
-    } finally {
-      setSaving(false);
-    }
-  };
+	const handleCreate = async (e: React.FormEvent) => {
+		e.preventDefault();
+		setError(null);
+		setSaving(true);
+		try {
+			const payload = {
+				fullName: form.fullName.trim(),
+				provider: form.provider,
+				installationId: form.installationId.trim() || null,
+				...(form.token.trim() ? { token: form.token.trim() } : {}),
+				watchedBranches: form.watchedBranches
+					.split(",")
+					.map((s) => s.trim())
+					.filter(Boolean),
+				ignoredPaths: form.ignoredPaths
+					.split(",")
+					.map((s) => s.trim())
+					.filter(Boolean),
+				policyInstructions: form.policyInstructions,
+				requireLinkedIssue: form.requireLinkedIssue,
+				defaultModelProfile: form.defaultModelProfile,
+			};
+			if (editingRepoId) {
+				await apiFetch(`/admin/api/repos/${editingRepoId}`, {
+					method: "PATCH",
+					body: JSON.stringify(payload),
+				});
+			} else {
+				await apiFetch("/admin/api/repos", {
+					method: "POST",
+					body: JSON.stringify(payload),
+				});
+			}
+			resetForm();
+			await load();
+		} catch (err) {
+			setError(
+				err instanceof Error ? err.message : "Failed to save repository",
+			);
+		} finally {
+			setSaving(false);
+		}
+	};
 
-  const handleAddDep = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedRepo || !depForm.targetRepoId) return;
-    setError(null);
-    try {
-      await apiFetch(`/admin/api/repos/${selectedRepo.id}/dependencies`, {
-        method: 'POST',
-        body: JSON.stringify(depForm),
-      });
-      setDepForm({ targetRepoId: '', relationship: 'calls_http_api', contractHint: '' });
-      await loadDeps(selectedRepo);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to add dependency');
-    }
-  };
+	const handleAddDep = async (e: React.FormEvent) => {
+		e.preventDefault();
+		if (!selectedRepo || !depForm.targetRepoId) return;
+		setError(null);
+		try {
+			await apiFetch(`/admin/api/repos/${selectedRepo.id}/dependencies`, {
+				method: "POST",
+				body: JSON.stringify(depForm),
+			});
+			setDepForm({
+				targetRepoId: "",
+				relationship: "calls_http_api",
+				contractHint: "",
+			});
+			await loadDeps(selectedRepo);
+		} catch (err) {
+			setError(err instanceof Error ? err.message : "Failed to add dependency");
+		}
+	};
 
-  const handleDeleteRepo = async (id: string) => {
-    setError(null);
-    try {
-      await apiFetch(`/admin/api/repos/${id}`, { method: 'DELETE' });
-      if (selectedRepo?.id === id) {
-        setSelectedRepo(null);
-        setDeps([]);
-      }
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete repository');
-    }
-  };
+	const handleDeleteRepo = async (id: string) => {
+		setError(null);
+		try {
+			await apiFetch(`/admin/api/repos/${id}`, { method: "DELETE" });
+			if (selectedRepo?.id === id) {
+				setSelectedRepo(null);
+				setDeps([]);
+			}
+			await load();
+		} catch (err) {
+			setError(
+				err instanceof Error ? err.message : "Failed to delete repository",
+			);
+		}
+	};
 
-  return (
+	return (
 		<div className="space-y-6">
 			<div className="flex flex-wrap items-center justify-between gap-4">
 				<div>
