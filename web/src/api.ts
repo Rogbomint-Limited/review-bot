@@ -110,7 +110,9 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     credentials: 'include',
     ...init,
     headers: {
-      ...(init?.body instanceof FormData ? {} : { 'content-type': 'application/json' }),
+      ...(init?.body !== undefined && !(init.body instanceof FormData)
+        ? { 'content-type': 'application/json' }
+        : {}),
       ...(init?.headers ?? {}),
     },
   });
