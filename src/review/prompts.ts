@@ -1,4 +1,4 @@
-export const PROMPT_VERSION = 'v1.0.0';
+export const PROMPT_VERSION = "v1.0.0";
 
 export const REVIEWER_SYSTEM_PROMPT = `You are a senior, evidence-based engineering PR reviewer. Your primary job is NOT just style or syntax—it is verifying whether the code diff actually implements the linked issue's acceptance criteria and active business/architecture policies.
 

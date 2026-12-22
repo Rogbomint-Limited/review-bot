@@ -1,226 +1,256 @@
-import { z } from 'zod';
-import { logger } from '../config/logger.js';
-import { extractJsonObject, type LlmPort, type ModelProfile } from '../llm/port.js';
-import type { ChangeRequest, RepoConfig } from '../providers/types.js';
-import type { ReviewBundle } from './bundler.js';
-import type { GroundedContext } from './grounder.js';
-import { REVIEWER_SYSTEM_PROMPT } from './prompts.js';
+import { z } from "zod";
+import { logger } from "../config/logger.js";
+import {
+	extractJsonObject,
+	type LlmPort,
+	type ModelProfile,
+} from "../llm/port.js";
+import type { ChangeRequest, RepoConfig } from "../providers/types.js";
+import type { ReviewBundle } from "./bundler.js";
+import type { GroundedContext } from "./grounder.js";
+import { REVIEWER_SYSTEM_PROMPT } from "./prompts.js";
 
 export const findingSchema = z.object({
-  fingerprint: z.string().min(1),
-  source: z.enum(['issue_ac', 'kb_policy', 'code_quality', 'security', 'cross_repo']),
-  severity: z.enum(['blocker', 'warning', 'suggestion']),
-  file_path: z.string().nullable().default(null),
-  line: z.number().int().positive().nullable().default(null),
-  side: z.enum(['RIGHT', 'LEFT']).default('RIGHT'),
-  title: z.string().min(1),
-  description: z.string().default(''),
-  evidence: z.string().default(''),
-  suggested_fix: z.string().nullable().optional(),
+	fingerprint: z.string().min(1),
+	source: z.enum([
+		"issue_ac",
+		"kb_policy",
+		"code_quality",
+		"security",
+		"cross_repo",
+	]),
+	severity: z.enum(["blocker", "warning", "suggestion"]),
+	file_path: z.string().nullable().default(null),
+	line: z.number().int().positive().nullable().default(null),
+	side: z.enum(["RIGHT", "LEFT"]).default("RIGHT"),
+	title: z.string().min(1),
+	description: z.string().default(""),
+	evidence: z.string().default(""),
+	suggested_fix: z.string().nullable().optional(),
 });
 
 export const reviewOutputSchema = z.object({
-  verdict: z.enum(['approved', 'changes_requested', 'requires_verification']),
-  summary_md: z.string(),
-  implemented_correctly: z.array(z.string()).default([]),
-  findings: z.array(findingSchema).default([]),
-  resolved_finding_ids: z.array(z.string()).default([]),
-  cross_repo_notes: z.array(z.string()).default([]),
+	verdict: z.enum(["approved", "changes_requested", "requires_verification"]),
+	summary_md: z.string(),
+	implemented_correctly: z.array(z.string()).default([]),
+	findings: z.array(findingSchema).default([]),
+	resolved_finding_ids: z.array(z.string()).default([]),
+	cross_repo_notes: z.array(z.string()).default([]),
 });
 
 export type ReviewFindingDraft = z.infer<typeof findingSchema>;
 export type ReviewOutput = z.infer<typeof reviewOutputSchema>;
 
 export function chooseInitialProfile(
-  repo: RepoConfig,
-  bundle: ReviewBundle,
-  deepTokenThreshold = 3500,
+	repo: RepoConfig,
+	bundle: ReviewBundle,
+	deepTokenThreshold = 3500,
 ): ModelProfile {
-  if (repo.defaultModelProfile === 'deep') return 'deep';
-  if (bundle.isHighRisk) return 'deep';
-  if (bundle.estimatedTokens > deepTokenThreshold) return 'deep';
-  return 'fast';
+	if (repo.defaultModelProfile === "deep") return "deep";
+	if (bundle.isHighRisk) return "deep";
+	if (bundle.estimatedTokens > deepTokenThreshold) return "deep";
+	return "fast";
 }
 
 export function buildReviewerUserPrompt(params: {
-  pr: ChangeRequest;
-  bundle: ReviewBundle;
-  context: GroundedContext;
-  isDelta: boolean;
+	pr: ChangeRequest;
+	bundle: ReviewBundle;
+	context: GroundedContext;
+	isDelta: boolean;
 }): string {
-  const { pr, bundle, context, isDelta } = params;
+	const { pr, bundle, context, isDelta } = params;
 
-  const issuesBlock =
-    context.linkedIssues.length > 0
-      ? context.linkedIssues
-          .map(
-            (i) =>
-              `### Issue ${i.id}: ${i.title}\nAcceptance Criteria:\n${
-                i.acceptance_criteria.length > 0
-                  ? i.acceptance_criteria.map((ac) => `- ${ac}`).join('\n')
-                  : '(See description)'
-              }\nScope Exclusions:\n${
-                i.scope_exclusions.length > 0
-                  ? i.scope_exclusions.map((ex) => `- ${ex}`).join('\n')
-                  : '(None specified)'
-              }\nDescription:\n${i.body.slice(0, 1200)}`,
-          )
-          .join('\n\n')
-      : '(No linked issues found)';
+	const issuesBlock =
+		context.linkedIssues.length > 0
+			? context.linkedIssues
+					.map(
+						(i) =>
+							`### Issue ${i.id}: ${i.title}\nAcceptance Criteria:\n${
+								i.acceptance_criteria.length > 0
+									? i.acceptance_criteria.map((ac) => `- ${ac}`).join("\n")
+									: "(See description)"
+							}\nScope Exclusions:\n${
+								i.scope_exclusions.length > 0
+									? i.scope_exclusions.map((ex) => `- ${ex}`).join("\n")
+									: "(None specified)"
+							}\nDescription:\n${i.body.slice(0, 1200)}`,
+					)
+					.join("\n\n")
+			: "(No linked issues found)";
 
-  const kbBlock =
-    context.kbChunks.length > 0
-      ? context.kbChunks
-          .map(
-            (k) =>
-              `### [KB:${k.scope}] ${k.title} — ${k.headingOrPage} (${k.category})\n${k.content}`,
-          )
-          .join('\n\n')
-      : '(No active KB documents matched)';
+	const kbBlock =
+		context.kbChunks.length > 0
+			? context.kbChunks
+					.map(
+						(k) =>
+							`### [KB:${k.scope}] ${k.title} — ${k.headingOrPage} (${k.category})\n${k.content}`,
+					)
+					.join("\n\n")
+			: "(No active KB documents matched)";
 
-  const priorBlock =
-    context.priorFindings.length > 0
-      ? JSON.stringify(context.priorFindings, null, 2)
-      : '[]';
+	const priorBlock =
+		context.priorFindings.length > 0
+			? JSON.stringify(context.priorFindings, null, 2)
+			: "[]";
 
-  const crossRepoBlock =
-    context.crossRepoHints.length > 0
-      ? context.crossRepoHints
-          .map(
-            (h) =>
-              `- Target: ${h.targetRepoFullName} (${h.relationship}) hint: ${h.contractHint}${
-                h.snippet ? `\nSnippet:\n${h.snippet}` : ''
-              }`,
-          )
-          .join('\n')
-      : '(None)';
+	const crossRepoBlock =
+		context.crossRepoHints.length > 0
+			? context.crossRepoHints
+					.map(
+						(h) =>
+							`- Target: ${h.targetRepoFullName} (${h.relationship}) hint: ${h.contractHint}${
+								h.snippet ? `\nSnippet:\n${h.snippet}` : ""
+							}`,
+					)
+					.join("\n")
+			: "(None)";
 
-  const failedChecks = context.ciStatus.checks
-    .filter((c) => c.conclusion === 'failure' || c.conclusion === 'timed_out')
-    .map((c) => c.name);
+	const failedChecks = context.ciStatus.checks
+		.filter((c) => c.conclusion === "failure" || c.conclusion === "timed_out")
+		.map((c) => c.name);
 
-  const diffBlock = bundle.files
-    .map((f) => `### File: ${f.path} (${f.status}, +${f.additions}/-${f.deletions})\n\`\`\`diff\n${f.patch}\n\`\`\``)
-    .join('\n\n');
+	const diffBlock = bundle.files
+		.map(
+			(f) =>
+				`### File: ${f.path} (${f.status}, +${f.additions}/-${f.deletions})\n\`\`\`diff\n${f.patch}\n\`\`\``,
+		)
+		.join("\n\n");
 
-  return [
-    `# Pull Request: ${pr.repoFullName}#${pr.number} — ${pr.title}`,
-    `Author: ${pr.author} | Branch: ${pr.sourceBranch} -> ${pr.targetBranch} | Mode: ${isDelta ? 'DELTA (since last reviewed SHA)' : 'FULL'}`,
-    `CI State: ${context.ciStatus.state}${failedChecks.length > 0 ? ` (failing: ${failedChecks.join(', ')})` : ''}`,
-    context.policyInstructions ? `\n## Repo Policy Instructions\n${context.policyInstructions}` : '',
-    `\n## Linked Issues\n${issuesBlock}`,
-    `\n## Active Knowledge Base Snippets\n${kbBlock}`,
-    `\n## Cross-Repo Dependencies\n${crossRepoBlock}`,
-    `\n## prior_findings\n\`\`\`json\n${priorBlock}\n\`\`\``,
-    `\n## Code Diff Bundle (${bundle.label})\n${diffBlock}`,
-  ]
-    .filter(Boolean)
-    .join('\n');
+	return [
+		`# Pull Request: ${pr.repoFullName}#${pr.number} — ${pr.title}`,
+		`Author: ${pr.author} | Branch: ${pr.sourceBranch} -> ${pr.targetBranch} | Mode: ${isDelta ? "DELTA (since last reviewed SHA)" : "FULL"}`,
+		`CI State: ${context.ciStatus.state}${failedChecks.length > 0 ? ` (failing: ${failedChecks.join(", ")})` : ""}`,
+		context.policyInstructions
+			? `\n## Repo Policy Instructions\n${context.policyInstructions}`
+			: "",
+		`\n## Linked Issues\n${issuesBlock}`,
+		`\n## Active Knowledge Base Snippets\n${kbBlock}`,
+		`\n## Cross-Repo Dependencies\n${crossRepoBlock}`,
+		`\n## prior_findings\n\`\`\`json\n${priorBlock}\n\`\`\``,
+		`\n## Code Diff Bundle (${bundle.label})\n${diffBlock}`,
+	]
+		.filter(Boolean)
+		.join("\n");
 }
 
 function normalizeReviewPayload(raw: unknown): Record<string, unknown> {
-  let obj: Record<string, unknown> =
-    raw && typeof raw === 'object' && !Array.isArray(raw) ? { ...(raw as Record<string, unknown>) } : {};
+	let obj: Record<string, unknown> =
+		raw && typeof raw === "object" && !Array.isArray(raw)
+			? { ...(raw as Record<string, unknown>) }
+			: {};
 
-  // Unwrap common single-key wrapper objects (e.g. { review: { ... } } or { result: { ... } })
-  const wrapperKeys = ['review', 'result', 'output', 'data'];
-  if (!obj.verdict && !obj.summary_md) {
-    for (const key of wrapperKeys) {
-      const inner = obj[key];
-      if (inner && typeof inner === 'object' && !Array.isArray(inner)) {
-        obj = { ...(inner as Record<string, unknown>) };
-        break;
-      }
-    }
-  }
+	// Unwrap common single-key wrapper objects (e.g. { review: { ... } } or { result: { ... } })
+	const wrapperKeys = ["review", "result", "output", "data"];
+	if (!obj.verdict && !obj.summary_md) {
+		for (const key of wrapperKeys) {
+			const inner = obj[key];
+			if (inner && typeof inner === "object" && !Array.isArray(inner)) {
+				obj = { ...(inner as Record<string, unknown>) };
+				break;
+			}
+		}
+	}
 
-  // Common key aliases from OpenAI-compatible / reasoning models
-  if (!obj.verdict && typeof obj.decision === 'string') {
-    obj.verdict = obj.decision;
-  }
-  if (!obj.summary_md && typeof obj.summary === 'string') {
-    obj.summary_md = obj.summary;
-  }
-  if (!obj.findings && Array.isArray(obj.issues)) {
-    obj.findings = obj.issues;
-  }
+	// Common key aliases from OpenAI-compatible / reasoning models
+	if (!obj.verdict && typeof obj.decision === "string") {
+		obj.verdict = obj.decision;
+	}
+	if (!obj.summary_md && typeof obj.summary === "string") {
+		obj.summary_md = obj.summary;
+	}
+	if (!obj.findings && Array.isArray(obj.issues)) {
+		obj.findings = obj.issues;
+	}
 
-  const findings = Array.isArray(obj.findings) ? obj.findings : [];
-  if (!obj.verdict) {
-    const hasBlocker = findings.some(
-      (f) => f && typeof f === 'object' && (f as Record<string, unknown>).severity === 'blocker',
-    );
-    obj.verdict = hasBlocker ? 'changes_requested' : 'approved';
-  }
-  if (typeof obj.summary_md !== 'string') {
-    obj.summary_md = '';
-  }
+	const findings = Array.isArray(obj.findings) ? obj.findings : [];
+	if (!obj.verdict) {
+		const hasBlocker = findings.some(
+			(f) =>
+				f &&
+				typeof f === "object" &&
+				(f as Record<string, unknown>).severity === "blocker",
+		);
+		obj.verdict = hasBlocker ? "changes_requested" : "approved";
+	}
+	if (typeof obj.summary_md !== "string") {
+		obj.summary_md = "";
+	}
 
-  return obj;
+	return obj;
 }
 
-export function parseReviewOutput(rawText: string, model?: string): ReviewOutput {
-  const jsonStr = extractJsonObject(rawText);
-  try {
-    const raw = JSON.parse(jsonStr);
-    const normalized = normalizeReviewPayload(raw);
-    return reviewOutputSchema.parse(normalized);
-  } catch (err) {
-    logger.warn(
-      { model, rawPreview: rawText.slice(0, 800), err },
-      'Reviewer LLM output failed JSON/schema validation',
-    );
-    throw err;
-  }
+export function parseReviewOutput(
+	rawText: string,
+	model?: string,
+): ReviewOutput {
+	const jsonStr = extractJsonObject(rawText);
+	try {
+		const raw = JSON.parse(jsonStr);
+		const normalized = normalizeReviewPayload(raw);
+		return reviewOutputSchema.parse(normalized);
+	} catch (err) {
+		logger.warn(
+			{ model, rawPreview: rawText.slice(0, 800), err },
+			"Reviewer LLM output failed JSON/schema validation",
+		);
+		throw err;
+	}
 }
 
 export async function runReviewerOnBundle(params: {
-  repo: RepoConfig;
-  pr: ChangeRequest;
-  bundle: ReviewBundle;
-  context: GroundedContext;
-  isDelta: boolean;
-  llm: LlmPort;
-}): Promise<{ output: ReviewOutput; profileUsed: ModelProfile; inputTokens: number; outputTokens: number }> {
-  const { repo, pr, bundle, context, isDelta, llm } = params;
-  const userPrompt = buildReviewerUserPrompt({ pr, bundle, context, isDelta });
+	repo: RepoConfig;
+	pr: ChangeRequest;
+	bundle: ReviewBundle;
+	context: GroundedContext;
+	isDelta: boolean;
+	llm: LlmPort;
+}): Promise<{
+	output: ReviewOutput;
+	profileUsed: ModelProfile;
+	inputTokens: number;
+	outputTokens: number;
+}> {
+	const { repo, pr, bundle, context, isDelta, llm } = params;
+	const userPrompt = buildReviewerUserPrompt({ pr, bundle, context, isDelta });
 
-  let profile = chooseInitialProfile(repo, bundle);
-  let res = await llm.completeJson({
-    profile,
-    systemPrompt: REVIEWER_SYSTEM_PROMPT,
-    userPrompt,
-    temperature: 0.1,
-  });
+	let profile = chooseInitialProfile(repo, bundle);
+	let res = await llm.completeJson({
+		profile,
+		systemPrompt: REVIEWER_SYSTEM_PROMPT,
+		userPrompt,
+		temperature: 0.1,
+	});
 
-  let totalIn = res.inputTokens;
-  let totalOut = res.outputTokens;
-  let parsed = parseReviewOutput(res.text, res.model);
+	let totalIn = res.inputTokens;
+	let totalOut = res.outputTokens;
+	let parsed = parseReviewOutput(res.text, res.model);
 
-  // Auto-escalate fast -> deep if a potential blocker against issue AC or KB policy is detected
-  const shouldEscalate =
-    profile === 'fast' &&
-    parsed.findings.some(
-      (f) => f.severity === 'blocker' && (f.source === 'issue_ac' || f.source === 'kb_policy'),
-    );
+	// Auto-escalate fast -> deep if a potential blocker against issue AC or KB policy is detected
+	const shouldEscalate =
+		profile === "fast" &&
+		parsed.findings.some(
+			(f) =>
+				f.severity === "blocker" &&
+				(f.source === "issue_ac" || f.source === "kb_policy"),
+		);
 
-  if (shouldEscalate) {
-    profile = 'deep';
-    res = await llm.completeJson({
-      profile,
-      systemPrompt: REVIEWER_SYSTEM_PROMPT,
-      userPrompt,
-      temperature: 0.1,
-    });
-    totalIn += res.inputTokens;
-    totalOut += res.outputTokens;
-    parsed = parseReviewOutput(res.text, res.model);
-  }
+	if (shouldEscalate) {
+		profile = "deep";
+		res = await llm.completeJson({
+			profile,
+			systemPrompt: REVIEWER_SYSTEM_PROMPT,
+			userPrompt,
+			temperature: 0.1,
+		});
+		totalIn += res.inputTokens;
+		totalOut += res.outputTokens;
+		parsed = parseReviewOutput(res.text, res.model);
+	}
 
-  return {
-    output: parsed,
-    profileUsed: profile,
-    inputTokens: totalIn,
-    outputTokens: totalOut,
-  };
+	return {
+		output: parsed,
+		profileUsed: profile,
+		inputTokens: totalIn,
+		outputTokens: totalOut,
+	};
 }
