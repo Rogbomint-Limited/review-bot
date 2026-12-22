@@ -96,6 +96,19 @@ export async function retrieveActiveKbChunks(params: {
 	const limit = params.limit ?? 8;
 	const env = getEnv();
 
+	// Skip embedding API calls when no active KB chunks exist for this org/repo
+	const existsRes = await db.execute(sql`
+    SELECT 1
+    FROM kb_chunks c
+    INNER JOIN kb_documents d ON d.id = c.doc_id
+    WHERE d.status = 'active'
+      AND (d.scope = 'org' OR d.repo_id = ${params.repoId}::uuid)
+    LIMIT 1
+  `);
+	if (existsRes.rows.length === 0) {
+		return [];
+	}
+
 	if (env.EMBEDDING_API_KEY && params.queryText.trim()) {
 		try {
 			const [queryVec] = await generateEmbeddings([

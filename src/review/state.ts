@@ -43,13 +43,34 @@ function formatSummaryMarkdown(params: {
 	if (params.linkedIssueIds.length > 0) {
 		parts.push(`**Linked Issues:** ${params.linkedIssueIds.join(", ")}`);
 	}
-	if (params.summaries.length > 0) {
-		parts.push(params.summaries.join("\n\n"));
+	if (params.summaries.length === 1) {
+		parts.push(params.summaries[0]);
+	} else if (params.summaries.length > 1) {
+		const uniqueSummaries = [...new Set(params.summaries.map((s) => s.trim()).filter(Boolean))];
+		if (uniqueSummaries.length === 1) {
+			parts.push(uniqueSummaries[0]);
+		} else {
+			parts.push(
+				`Reviewed **${uniqueSummaries.length} bundles** across this PR.\n\n<details>\n<summary>Per-bundle summary notes (${uniqueSummaries.length})</summary>\n\n${uniqueSummaries.map((s, idx) => `**Bundle ${idx + 1}:** ${s}`).join("\n\n")}\n\n</details>`,
+			);
+		}
 	}
 	if (params.implemented.length > 0) {
-		parts.push(
-			`### Implemented Correctly\n${params.implemented.map((i) => `- ${i}`).join("\n")}`,
-		);
+		const uniqueImplemented = [
+			...new Set(params.implemented.map((i) => i.trim()).filter(Boolean)),
+		];
+		const maxVisible = 8;
+		if (uniqueImplemented.length <= maxVisible) {
+			parts.push(
+				`### Implemented Correctly\n${uniqueImplemented.map((i) => `- ${i}`).join("\n")}`,
+			);
+		} else {
+			const top = uniqueImplemented.slice(0, maxVisible);
+			const rest = uniqueImplemented.slice(maxVisible);
+			parts.push(
+				`### Implemented Correctly\n${top.map((i) => `- ${i}`).join("\n")}\n\n<details>\n<summary>Show ${rest.length} more verified items</summary>\n\n${rest.map((i) => `- ${i}`).join("\n")}\n\n</details>`,
+			);
+		}
 	}
 	if (params.nonInlineFindings.length > 0) {
 		parts.push(
