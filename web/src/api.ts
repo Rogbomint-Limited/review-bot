@@ -73,6 +73,8 @@ export interface ReviewFindingItem {
 	description: string;
 	evidence: string;
 	suggestedFix: string | null;
+	createdAt: string;
+	updatedAt: string;
 }
 
 export interface PrItem {
