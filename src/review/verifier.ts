@@ -129,30 +129,49 @@ const verifierOutputSchema = z.object({
 	),
 });
 
+function shouldVerifyCandidate(f: VerifiedFinding): boolean {
+	if (f.severity === "blocker") return true;
+	return f.severity === "warning" && (f.source === "issue_ac" || f.source === "kb_policy");
+}
+
 export async function runBlockerEvidenceGate(params: {
 	findings: VerifiedFinding[];
 	files: FileDiff[];
+	allPrFiles?: FileDiff[];
 	context: GroundedContext;
 	llm: LlmPort;
 }): Promise<VerifiedFinding[]> {
-	const blockers = params.findings.filter((f) => f.severity === "blocker");
-	if (blockers.length === 0) return params.findings;
+	const candidates = params.findings.filter(shouldVerifyCandidate);
+	if (candidates.length === 0) return params.findings;
 
 	const patchByPath = new Map(params.files.map((f) => [f.path, f.patch]));
-	const blockerPayloads = blockers.map((b) => ({
+	const candidatePayloads = candidates.map((b) => ({
 		fingerprint: b.fingerprint,
 		source: b.source,
+		severity: b.severity,
 		file_path: b.file_path,
 		line: b.line,
 		title: b.title,
 		description: b.description,
 		evidence: b.evidence,
-		diff_hunk: b.file_path ? (patchByPath.get(b.file_path) ?? "").slice(0, 2000) : "",
+		diff_hunk: b.file_path ? (patchByPath.get(b.file_path) ?? "").slice(0, 4000) : "",
 	}));
+
+	const manifestSource =
+		params.allPrFiles && params.allPrFiles.length > 0 ? params.allPrFiles : params.files;
 
 	const userPrompt = JSON.stringify(
 		{
-			candidate_blockers: blockerPayloads,
+			candidate_findings: candidatePayloads,
+			pr_file_manifest: manifestSource.map((f) => ({
+				path: f.path,
+				status: f.status,
+				additions: f.additions,
+				deletions: f.deletions,
+				patch_omitted: Boolean(
+					f.patchOmitted || (!f.patch && (f.additions > 0 || f.deletions > 0)),
+				),
+			})),
 			linked_issues: params.context.linkedIssues.map((i) => ({
 				id: i.id,
 				title: i.title,
@@ -180,7 +199,7 @@ export async function runBlockerEvidenceGate(params: {
 		const decisionMap = new Map(parsed.decisions.map((d) => [d.fingerprint, d]));
 
 		return params.findings.flatMap((f) => {
-			if (f.severity !== "blocker") return [f];
+			if (!shouldVerifyCandidate(f)) return [f];
 			const decision = decisionMap.get(f.fingerprint);
 			if (!decision || decision.action === "keep") return [f];
 			if (decision.action === "drop") return [];

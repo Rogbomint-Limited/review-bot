@@ -23,8 +23,8 @@ export function isHighRiskPath(filePath: string): boolean {
 function normalizePairStem(filePath: string): string {
 	const base = path.basename(filePath);
 	const stem = base
-		.replace(/\.(test|spec)\.(ts|tsx|js|jsx|py|go)$/i, "")
-		.replace(/\.(ts|tsx|js|jsx|py|go)$/i, "");
+		.replace(/(_test|_spec|\.(test|spec))\.(ts|tsx|js|jsx|py|go|dart|rs|kt|java|swift|rb)$/i, "")
+		.replace(/\.(ts|tsx|js|jsx|py|go|dart|rs|kt|java|swift|rb)$/i, "");
 	const dir = path.dirname(filePath).replace(/\/(__tests__|tests|test)$/i, "");
 	return `${dir}/${stem}`.toLowerCase();
 }
