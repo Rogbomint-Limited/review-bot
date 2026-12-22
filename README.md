@@ -135,7 +135,7 @@ docker/        # Postgres pgvector init SQL
 
 This project is licensed under the **[Elastic License 2.0 (ELv2)](./LICENSE)** (source-available).
 
-- **Allowed:** Individuals and companies may freely self-host, use, and modify this software to review their own code.
-- **Not allowed:** You may not resell or provide this software to third parties as a hosted or managed service (SaaS), nor remove/alter licensing or copyright notices.
+- **Allowed:** Individuals and companies may freely use, copy, distribute, and modify this software subject to the limitations in the license.
+- **Not allowed:** You may not provide this software to third parties as a hosted or managed service (SaaS), circumvent any license key functionality, or alter/remove licensing or copyright notices.
 
 For commercial or reseller licensing inquiries, contact the repository maintainers.
