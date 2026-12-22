@@ -1,19 +1,9 @@
-import {
-	AlertTriangle,
-	CheckCircle2,
-	ShieldAlert,
-	XCircle,
-} from "lucide-react";
+import { AlertTriangle, CheckCircle2, ShieldAlert, XCircle } from "lucide-react";
 
 export function DecisionPill({
 	decision,
 }: {
-	decision:
-		| "approved"
-		| "changes_requested"
-		| "requires_verification"
-		| "overridden"
-		| string;
+	decision: "approved" | "changes_requested" | "requires_verification" | "overridden" | string;
 }) {
 	if (decision === "approved") {
 		return (

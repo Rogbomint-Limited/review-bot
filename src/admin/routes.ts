@@ -14,10 +14,7 @@ import {
 	reviewFindings,
 } from "../db/schema.js";
 import { parseDocumentBuffer } from "../kb/parser.js";
-import {
-	enqueueNotificationsForEvent,
-	sendWebhookToChannel,
-} from "../notify/sender.js";
+import { enqueueNotificationsForEvent, sendWebhookToChannel } from "../notify/sender.js";
 import { getQueues } from "../queue/queues.js";
 import { requireAdminAuth } from "./auth.js";
 
@@ -28,9 +25,7 @@ const createRepoSchema = z.object({
 	installationId: z.string().nullable().optional(),
 	token: z.string().optional(),
 	watchedBranches: z.array(z.string()).default(["dev"]),
-	ignoredPaths: z
-		.array(z.string())
-		.default(["**/*.lock", "**/dist/**", "**/*.min.js"]),
+	ignoredPaths: z.array(z.string()).default(["**/*.lock", "**/dist/**", "**/*.min.js"]),
 	policyInstructions: z.string().default(""),
 	requireLinkedIssue: z.boolean().default(true),
 	defaultModelProfile: z.enum(["fast", "deep"]).default("fast"),
@@ -64,17 +59,10 @@ const createWebhookSchema = z.object({
 
 const overrideSchema = z.object({
 	decision: z
-		.enum([
-			"approved",
-			"changes_requested",
-			"requires_verification",
-			"overridden",
-		])
+		.enum(["approved", "changes_requested", "requires_verification", "overridden"])
 		.optional(),
 	findingId: z.string().uuid().optional(),
-	findingStatus: z
-		.enum(["open", "resolved", "withdrawn", "overridden_by_admin"])
-		.optional(),
+	findingStatus: z.enum(["open", "resolved", "withdrawn", "overridden_by_admin"]).optional(),
 	reason: z.string().min(1).default("Admin override"),
 });
 
@@ -100,9 +88,7 @@ export async function registerAdminRoutes(app: FastifyInstance): Promise<void> {
 					externalId: body.externalId,
 					fullName: body.fullName,
 					installationId: body.installationId ?? null,
-					credentialsEnc: body.token
-						? encryptSecret(JSON.stringify({ token: body.token }))
-						: null,
+					credentialsEnc: body.token ? encryptSecret(JSON.stringify({ token: body.token })) : null,
 					watchedBranches: body.watchedBranches,
 					ignoredPaths: body.ignoredPaths,
 					policyInstructions: body.policyInstructions,
@@ -120,9 +106,7 @@ export async function registerAdminRoutes(app: FastifyInstance): Promise<void> {
 			});
 
 			const { credentialsEnc, ...safe } = created;
-			return reply
-				.code(201)
-				.send({ ...safe, hasCredentials: Boolean(credentialsEnc) });
+			return reply.code(201).send({ ...safe, hasCredentials: Boolean(credentialsEnc) });
 		});
 
 		instance.patch("/admin/api/repos/:id", async (request, reply) => {
@@ -132,17 +116,14 @@ export async function registerAdminRoutes(app: FastifyInstance): Promise<void> {
 			if (body.provider !== undefined) update.provider = body.provider;
 			if (body.externalId !== undefined) update.externalId = body.externalId;
 			if (body.fullName !== undefined) update.fullName = body.fullName;
-			if (body.installationId !== undefined)
-				update.installationId = body.installationId;
+			if (body.installationId !== undefined) update.installationId = body.installationId;
 			if (body.token !== undefined) {
 				update.credentialsEnc = body.token
 					? encryptSecret(JSON.stringify({ token: body.token }))
 					: null;
 			}
-			if (body.watchedBranches !== undefined)
-				update.watchedBranches = body.watchedBranches;
-			if (body.ignoredPaths !== undefined)
-				update.ignoredPaths = body.ignoredPaths;
+			if (body.watchedBranches !== undefined) update.watchedBranches = body.watchedBranches;
+			if (body.ignoredPaths !== undefined) update.ignoredPaths = body.ignoredPaths;
 			if (body.policyInstructions !== undefined)
 				update.policyInstructions = body.policyInstructions;
 			if (body.requireLinkedIssue !== undefined)
@@ -151,11 +132,7 @@ export async function registerAdminRoutes(app: FastifyInstance): Promise<void> {
 				update.defaultModelProfile = body.defaultModelProfile;
 			if (body.isActive !== undefined) update.isActive = body.isActive;
 
-			const [updated] = await db
-				.update(repos)
-				.set(update)
-				.where(eq(repos.id, id))
-				.returning();
+			const [updated] = await db.update(repos).set(update).where(eq(repos.id, id)).returning();
 			if (!updated) return reply.code(404).send({ error: "Repo not found" });
 
 			await db.insert(auditLogs).values({
@@ -171,10 +148,7 @@ export async function registerAdminRoutes(app: FastifyInstance): Promise<void> {
 
 		instance.delete("/admin/api/repos/:id", async (request, reply) => {
 			const { id } = request.params as { id: string };
-			const [deleted] = await db
-				.delete(repos)
-				.where(eq(repos.id, id))
-				.returning();
+			const [deleted] = await db.delete(repos).where(eq(repos.id, id)).returning();
 			if (!deleted) return reply.code(404).send({ error: "Repo not found" });
 
 			await db.insert(auditLogs).values({
@@ -203,46 +177,32 @@ export async function registerAdminRoutes(app: FastifyInstance): Promise<void> {
 				.where(eq(repoDependencies.sourceRepoId, id));
 		});
 
-		instance.post(
-			"/admin/api/repos/:id/dependencies",
-			async (request, reply) => {
-				const { id } = request.params as { id: string };
-				const body = dependencySchema.parse(request.body);
-				const [created] = await db
-					.insert(repoDependencies)
-					.values({
-						sourceRepoId: id,
-						targetRepoId: body.targetRepoId,
-						relationship: body.relationship,
-						contractHint: body.contractHint,
-					})
-					.returning();
-				return reply.code(201).send(created);
-			},
-		);
+		instance.post("/admin/api/repos/:id/dependencies", async (request, reply) => {
+			const { id } = request.params as { id: string };
+			const body = dependencySchema.parse(request.body);
+			const [created] = await db
+				.insert(repoDependencies)
+				.values({
+					sourceRepoId: id,
+					targetRepoId: body.targetRepoId,
+					relationship: body.relationship,
+					contractHint: body.contractHint,
+				})
+				.returning();
+			return reply.code(201).send(created);
+		});
 
-		instance.delete(
-			"/admin/api/repos/:id/dependencies/:depId",
-			async (request) => {
-				const { id, depId } = request.params as { id: string; depId: string };
-				await db
-					.delete(repoDependencies)
-					.where(
-						and(
-							eq(repoDependencies.id, depId),
-							eq(repoDependencies.sourceRepoId, id),
-						),
-					);
-				return { ok: true };
-			},
-		);
+		instance.delete("/admin/api/repos/:id/dependencies/:depId", async (request) => {
+			const { id, depId } = request.params as { id: string; depId: string };
+			await db
+				.delete(repoDependencies)
+				.where(and(eq(repoDependencies.id, depId), eq(repoDependencies.sourceRepoId, id)));
+			return { ok: true };
+		});
 
 		// ── Knowledge Base ───────────────────────────────────────────────────────
 		instance.get("/admin/api/kb", async () => {
-			const docs = await db
-				.select()
-				.from(kbDocuments)
-				.orderBy(desc(kbDocuments.updatedAt));
+			const docs = await db.select().from(kbDocuments).orderBy(desc(kbDocuments.updatedAt));
 			const chunkCounts = await db
 				.select({
 					docId: kbChunks.docId,
@@ -262,13 +222,8 @@ export async function registerAdminRoutes(app: FastifyInstance): Promise<void> {
 			let title = "";
 			let scope: "org" | "repo" | "service" = "org";
 			let repoId: string | null = null;
-			let category:
-				| "prd"
-				| "policy"
-				| "architecture"
-				| "convention"
-				| "pricing"
-				| "admin_note" = "policy";
+			let category: "prd" | "policy" | "architecture" | "convention" | "pricing" | "admin_note" =
+				"policy";
 			let status: "draft" | "active" | "retired" = "active";
 			let supersedesDocId: string | null = null;
 			let filename = "note.md";
@@ -280,43 +235,25 @@ export async function registerAdminRoutes(app: FastifyInstance): Promise<void> {
 					if (part.type === "file") {
 						filename = part.filename || filename;
 						const buf = await part.toBuffer();
-						const parsed = await parseDocumentBuffer(
-							buf,
-							filename,
-							part.mimetype,
-						);
+						const parsed = await parseDocumentBuffer(buf, filename, part.mimetype);
 						rawContent = parsed.fullText;
 					} else {
 						const val = String(part.value ?? "").trim();
 						if (part.fieldname === "title") title = val;
-						if (
-							part.fieldname === "scope" &&
-							["org", "repo", "service"].includes(val)
-						) {
+						if (part.fieldname === "scope" && ["org", "repo", "service"].includes(val)) {
 							scope = val as typeof scope;
 						}
 						if (part.fieldname === "repoId") repoId = val || null;
 						if (
 							part.fieldname === "category" &&
-							[
-								"prd",
-								"policy",
-								"architecture",
-								"convention",
-								"pricing",
-								"admin_note",
-							].includes(val)
+							["prd", "policy", "architecture", "convention", "pricing", "admin_note"].includes(val)
 						) {
 							category = val as typeof category;
 						}
-						if (
-							part.fieldname === "status" &&
-							["draft", "active", "retired"].includes(val)
-						) {
+						if (part.fieldname === "status" && ["draft", "active", "retired"].includes(val)) {
 							status = val as typeof status;
 						}
-						if (part.fieldname === "supersedesDocId")
-							supersedesDocId = val || null;
+						if (part.fieldname === "supersedesDocId") supersedesDocId = val || null;
 						if (part.fieldname === "content" && !rawContent) rawContent = val;
 					}
 				}
@@ -326,14 +263,7 @@ export async function registerAdminRoutes(app: FastifyInstance): Promise<void> {
 					scope: z.enum(["org", "repo", "service"]).default("org"),
 					repoId: z.string().uuid().nullable().optional(),
 					category: z
-						.enum([
-							"prd",
-							"policy",
-							"architecture",
-							"convention",
-							"pricing",
-							"admin_note",
-						])
+						.enum(["prd", "policy", "architecture", "convention", "pricing", "admin_note"])
 						.default("policy"),
 					status: z.enum(["draft", "active", "retired"]).default("active"),
 					supersedesDocId: z.string().uuid().nullable().optional(),
@@ -352,9 +282,7 @@ export async function registerAdminRoutes(app: FastifyInstance): Promise<void> {
 			}
 
 			if (!title || !rawContent) {
-				return reply
-					.code(400)
-					.send({ error: "Both title and document content/file are required" });
+				return reply.code(400).send({ error: "Both title and document content/file are required" });
 			}
 
 			const [created] = await db
@@ -407,14 +335,7 @@ export async function registerAdminRoutes(app: FastifyInstance): Promise<void> {
 					title: z.string().min(1).optional(),
 					status: z.enum(["draft", "active", "retired"]).optional(),
 					category: z
-						.enum([
-							"prd",
-							"policy",
-							"architecture",
-							"convention",
-							"pricing",
-							"admin_note",
-						])
+						.enum(["prd", "policy", "architecture", "convention", "pricing", "admin_note"])
 						.optional(),
 					supersedesDocId: z.string().uuid().nullable().optional(),
 				})
@@ -426,8 +347,7 @@ export async function registerAdminRoutes(app: FastifyInstance): Promise<void> {
 				.where(eq(kbDocuments.id, id))
 				.returning();
 
-			if (!updated)
-				return reply.code(404).send({ error: "KB document not found" });
+			if (!updated) return reply.code(404).send({ error: "KB document not found" });
 
 			await db.insert(auditLogs).values({
 				actor: request.adminUser?.email ?? "admin",
@@ -486,16 +406,14 @@ export async function registerAdminRoutes(app: FastifyInstance): Promise<void> {
 			if (body.events !== undefined) update.events = body.events;
 			if (body.isActive !== undefined) update.isActive = body.isActive;
 			if (body.repoId !== undefined) update.repoId = body.repoId;
-			if (body.config !== undefined)
-				update.configEnc = encryptSecret(JSON.stringify(body.config));
+			if (body.config !== undefined) update.configEnc = encryptSecret(JSON.stringify(body.config));
 
 			const [updated] = await db
 				.update(notificationChannels)
 				.set(update)
 				.where(eq(notificationChannels.id, id))
 				.returning();
-			if (!updated)
-				return reply.code(404).send({ error: "Webhook channel not found" });
+			if (!updated) return reply.code(404).send({ error: "Webhook channel not found" });
 
 			const { configEnc: _enc, ...safe } = updated;
 			return safe;
@@ -503,9 +421,7 @@ export async function registerAdminRoutes(app: FastifyInstance): Promise<void> {
 
 		instance.delete("/admin/api/webhooks/:id", async (request) => {
 			const { id } = request.params as { id: string };
-			await db
-				.delete(notificationChannels)
-				.where(eq(notificationChannels.id, id));
+			await db.delete(notificationChannels).where(eq(notificationChannels.id, id));
 			return { ok: true };
 		});
 
@@ -574,104 +490,93 @@ export async function registerAdminRoutes(app: FastifyInstance): Promise<void> {
 			});
 		});
 
-		instance.post(
-			"/admin/api/prs/:repoId/:prNumber/rereview",
-			async (request, reply) => {
-				const { repoId, prNumber } = request.params as {
-					repoId: string;
-					prNumber: string;
-				};
-				const num = Number(prNumber);
-				if (!Number.isInteger(num) || num <= 0) {
-					return reply.code(400).send({ error: "Invalid PR number" });
-				}
-				const jobId = `manual-review-${repoId}-${num}-${Date.now()}`;
-				await getQueues().reviewPr.add(
-					"review_pr",
-					{
-						repoId,
-						prNumber: num,
-						manual: true,
-						triggeredBy: request.adminUser?.email ?? "admin",
-					},
-					{ jobId },
-				);
-
-				await db.insert(auditLogs).values({
-					actor: request.adminUser?.email ?? "admin",
-					action: "manual_rereview",
+		instance.post("/admin/api/prs/:repoId/:prNumber/rereview", async (request, reply) => {
+			const { repoId, prNumber } = request.params as {
+				repoId: string;
+				prNumber: string;
+			};
+			const num = Number(prNumber);
+			if (!Number.isInteger(num) || num <= 0) {
+				return reply.code(400).send({ error: "Invalid PR number" });
+			}
+			const jobId = `manual-review-${repoId}-${num}-${Date.now()}`;
+			await getQueues().reviewPr.add(
+				"review_pr",
+				{
 					repoId,
 					prNumber: num,
-					details: { jobId },
-				});
+					manual: true,
+					triggeredBy: request.adminUser?.email ?? "admin",
+				},
+				{ jobId },
+			);
 
-				return reply.code(202).send({ ok: true, jobId });
-			},
-		);
+			await db.insert(auditLogs).values({
+				actor: request.adminUser?.email ?? "admin",
+				action: "manual_rereview",
+				repoId,
+				prNumber: num,
+				details: { jobId },
+			});
 
-		instance.post(
-			"/admin/api/prs/:repoId/:prNumber/override",
-			async (request, reply) => {
-				const { repoId, prNumber } = request.params as {
-					repoId: string;
-					prNumber: string;
-				};
-				const num = Number(prNumber);
-				const body = overrideSchema.parse(request.body);
+			return reply.code(202).send({ ok: true, jobId });
+		});
 
-				const [state] = await db
-					.select()
-					.from(prStates)
-					.where(and(eq(prStates.repoId, repoId), eq(prStates.prNumber, num)))
-					.limit(1);
+		instance.post("/admin/api/prs/:repoId/:prNumber/override", async (request, reply) => {
+			const { repoId, prNumber } = request.params as {
+				repoId: string;
+				prNumber: string;
+			};
+			const num = Number(prNumber);
+			const body = overrideSchema.parse(request.body);
 
-				if (!state)
-					return reply.code(404).send({ error: "PR state not found" });
+			const [state] = await db
+				.select()
+				.from(prStates)
+				.where(and(eq(prStates.repoId, repoId), eq(prStates.prNumber, num)))
+				.limit(1);
 
-				if (body.findingId && body.findingStatus) {
-					await db
-						.update(reviewFindings)
-						.set({ status: body.findingStatus, updatedAt: new Date() })
-						.where(eq(reviewFindings.id, body.findingId));
-				}
+			if (!state) return reply.code(404).send({ error: "PR state not found" });
 
-				const nextDecision = body.decision ?? "overridden";
+			if (body.findingId && body.findingStatus) {
 				await db
-					.update(prStates)
-					.set({ latestDecision: nextDecision, updatedAt: new Date() })
-					.where(eq(prStates.id, state.id));
+					.update(reviewFindings)
+					.set({ status: body.findingStatus, updatedAt: new Date() })
+					.where(eq(reviewFindings.id, body.findingId));
+			}
 
-				await db.insert(auditLogs).values({
-					actor: request.adminUser?.email ?? "admin",
-					action: "decision.overridden",
-					repoId,
-					prNumber: num,
-					details: body,
+			const nextDecision = body.decision ?? "overridden";
+			await db
+				.update(prStates)
+				.set({ latestDecision: nextDecision, updatedAt: new Date() })
+				.where(eq(prStates.id, state.id));
+
+			await db.insert(auditLogs).values({
+				actor: request.adminUser?.email ?? "admin",
+				action: "decision.overridden",
+				repoId,
+				prNumber: num,
+				details: body,
+			});
+
+			const [repoRow] = await db.select().from(repos).where(eq(repos.id, repoId)).limit(1);
+			if (repoRow) {
+				await enqueueNotificationsForEvent(repoId, {
+					event: "review.overridden",
+					repo: repoRow.fullName,
+					pr_number: num,
+					pr_url: state.prUrl,
+					branch: state.targetBranch,
+					decision: nextDecision,
+					linked_issue: state.linkedIssues[0]?.id ?? null,
+					blocker_count: 0,
+					summary: `Overridden by ${request.adminUser?.name ?? "Admin"}: ${body.reason}`,
+					timestamp: new Date().toISOString(),
 				});
+			}
 
-				const [repoRow] = await db
-					.select()
-					.from(repos)
-					.where(eq(repos.id, repoId))
-					.limit(1);
-				if (repoRow) {
-					await enqueueNotificationsForEvent(repoId, {
-						event: "review.overridden",
-						repo: repoRow.fullName,
-						pr_number: num,
-						pr_url: state.prUrl,
-						branch: state.targetBranch,
-						decision: nextDecision,
-						linked_issue: state.linkedIssues[0]?.id ?? null,
-						blocker_count: 0,
-						summary: `Overridden by ${request.adminUser?.name ?? "Admin"}: ${body.reason}`,
-						timestamp: new Date().toISOString(),
-					});
-				}
-
-				return { ok: true, decision: nextDecision };
-			},
-		);
+			return { ok: true, decision: nextDecision };
+		});
 
 		// ── Audit Logs ───────────────────────────────────────────────────────────
 		instance.get("/admin/api/audit", async (request) => {
@@ -683,9 +588,7 @@ export async function registerAdminRoutes(app: FastifyInstance): Promise<void> {
 			const limit = Math.min(Math.max(Number(query.limit ?? 50), 1), 200);
 			const offset = Math.max(Number(query.offset ?? 0), 0);
 
-			const whereClause = query.action
-				? eq(auditLogs.action, query.action)
-				: undefined;
+			const whereClause = query.action ? eq(auditLogs.action, query.action) : undefined;
 			const items = await db
 				.select()
 				.from(auditLogs)

@@ -41,13 +41,7 @@ export interface KbDocItem {
 	scope: "org" | "repo" | "service";
 	repoId: string | null;
 	title: string;
-	category:
-		| "prd"
-		| "policy"
-		| "architecture"
-		| "convention"
-		| "pricing"
-		| "admin_note";
+	category: "prd" | "policy" | "architecture" | "convention" | "pricing" | "admin_note";
 	status: "draft" | "active" | "retired";
 	supersedesDocId: string | null;
 	sourceFilename: string | null;
@@ -98,11 +92,7 @@ export interface PrItem {
 		url: string;
 		acceptance_criteria: string[];
 	}[];
-	latestDecision:
-		| "approved"
-		| "changes_requested"
-		| "requires_verification"
-		| "overridden";
+	latestDecision: "approved" | "changes_requested" | "requires_verification" | "overridden";
 	ciState: string | null;
 	summaryMd: string;
 	openBlockers: number;
@@ -120,10 +110,7 @@ export interface AuditLogItem {
 	createdAt: string;
 }
 
-export async function apiFetch<T>(
-	path: string,
-	init?: RequestInit,
-): Promise<T> {
+export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
 	const res = await fetch(path, {
 		credentials: "include",
 		...init,
@@ -136,9 +123,7 @@ export async function apiFetch<T>(
 	});
 	if (!res.ok) {
 		const data = await res.json().catch(() => ({}));
-		throw new Error(
-			(data as { error?: string }).error || `Request failed (${res.status})`,
-		);
+		throw new Error((data as { error?: string }).error || `Request failed (${res.status})`);
 	}
 	return res.json() as Promise<T>;
 }

@@ -16,9 +16,7 @@ export function WebhooksView() {
 	const [showAdd, setShowAdd] = useState(false);
 	const [pingResult, setPingResult] = useState<string | null>(null);
 
-	const [platform, setPlatform] = useState<
-		"slack" | "telegram" | "google_chat"
-	>("slack");
+	const [platform, setPlatform] = useState<"slack" | "telegram" | "google_chat">("slack");
 	const [name, setName] = useState("");
 	const [webhookUrl, setWebhookUrl] = useState("");
 	const [botToken, setBotToken] = useState("");
@@ -44,9 +42,7 @@ export function WebhooksView() {
 	}, []);
 
 	const toggleEvent = (ev: string) => {
-		setEvents((prev) =>
-			prev.includes(ev) ? prev.filter((x) => x !== ev) : [...prev, ev],
-		);
+		setEvents((prev) => (prev.includes(ev) ? prev.filter((x) => x !== ev) : [...prev, ev]));
 	};
 
 	const handleCreate = async (e: React.FormEvent) => {
@@ -97,8 +93,8 @@ export function WebhooksView() {
 						Webhooks
 					</h1>
 					<p className="text-[13px] text-[#475569] dark:text-[#94A3B8]">
-						Route review verdicts, blocker alerts, and @bot replies to Slack,
-						Telegram, or Google Chat.
+						Route review verdicts, blocker alerts, and @bot replies to Slack, Telegram, or Google
+						Chat.
 					</p>
 				</div>
 				<button
@@ -123,9 +119,7 @@ export function WebhooksView() {
 				>
 					<div className="grid gap-4 md:grid-cols-2">
 						<div>
-							<label className="mb-1 block text-[12px] font-medium text-[#475569]">
-								Platform
-							</label>
+							<label className="mb-1 block text-[12px] font-medium text-[#475569]">Platform</label>
 							<select
 								value={platform}
 								onChange={(e) => setPlatform(e.target.value as typeof platform)}
@@ -165,9 +159,7 @@ export function WebhooksView() {
 								/>
 							</div>
 							<div>
-								<label className="mb-1 block text-[12px] font-medium text-[#475569]">
-									Chat ID
-								</label>
+								<label className="mb-1 block text-[12px] font-medium text-[#475569]">Chat ID</label>
 								<input
 									required
 									value={chatId}
@@ -204,15 +196,10 @@ export function WebhooksView() {
 					)}
 
 					<div>
-						<div className="mb-1.5 text-[12px] font-medium text-[#475569]">
-							Subscribed Events
-						</div>
+						<div className="mb-1.5 text-[12px] font-medium text-[#475569]">Subscribed Events</div>
 						<div className="flex flex-wrap gap-3">
 							{ALL_EVENTS.map((ev) => (
-								<label
-									key={ev}
-									className="inline-flex items-center gap-1.5 font-mono text-[12px]"
-								>
+								<label key={ev} className="inline-flex items-center gap-1.5 font-mono text-[12px]">
 									<input
 										type="checkbox"
 										checked={events.includes(ev)}
@@ -257,33 +244,22 @@ export function WebhooksView() {
 						<tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
 							{loading && (
 								<tr>
-									<td
-										colSpan={4}
-										className="px-4 py-8 text-center text-[#64748B]"
-									>
+									<td colSpan={4} className="px-4 py-8 text-center text-[#64748B]">
 										Loading webhook channels...
 									</td>
 								</tr>
 							)}
 							{!loading && channels.length === 0 && (
 								<tr>
-									<td
-										colSpan={4}
-										className="px-4 py-8 text-center text-[#64748B]"
-									>
+									<td colSpan={4} className="px-4 py-8 text-center text-[#64748B]">
 										No notification channels configured yet.
 									</td>
 								</tr>
 							)}
 							{channels.map((ch) => (
-								<tr
-									key={ch.id}
-									className="hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B]/60"
-								>
+								<tr key={ch.id} className="hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B]/60">
 									<td className="px-4 py-3 font-medium">{ch.name}</td>
-									<td className="px-4 py-3 font-mono text-[12px]">
-										{ch.platform}
-									</td>
+									<td className="px-4 py-3 font-mono text-[12px]">{ch.platform}</td>
 									<td className="px-4 py-3 font-mono text-[11px] text-[#475569] dark:text-[#94A3B8]">
 										{ch.events.join(", ")}
 									</td>

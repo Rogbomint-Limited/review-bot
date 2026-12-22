@@ -1,0 +1,9 @@
+node_modules
+web/node_modules
+dist
+web/dist
+coverage
+pnpm-lock.yaml
+web/pnpm-lock.yaml
+google-stitch-design
+*.md

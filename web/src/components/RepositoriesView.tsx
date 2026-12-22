@@ -48,14 +48,10 @@ export function RepositoriesView() {
 		setError(null);
 		setSelectedRepo(repo);
 		try {
-			const data = await apiFetch<RepoDependencyItem[]>(
-				`/admin/api/repos/${repo.id}/dependencies`,
-			);
+			const data = await apiFetch<RepoDependencyItem[]>(`/admin/api/repos/${repo.id}/dependencies`);
 			setDeps(data);
 		} catch (err) {
-			setError(
-				err instanceof Error ? err.message : "Failed to load dependencies",
-			);
+			setError(err instanceof Error ? err.message : "Failed to load dependencies");
 		}
 	};
 
@@ -128,9 +124,7 @@ export function RepositoriesView() {
 			resetForm();
 			await load();
 		} catch (err) {
-			setError(
-				err instanceof Error ? err.message : "Failed to save repository",
-			);
+			setError(err instanceof Error ? err.message : "Failed to save repository");
 		} finally {
 			setSaving(false);
 		}
@@ -166,9 +160,7 @@ export function RepositoriesView() {
 			}
 			await load();
 		} catch (err) {
-			setError(
-				err instanceof Error ? err.message : "Failed to delete repository",
-			);
+			setError(err instanceof Error ? err.message : "Failed to delete repository");
 		}
 	};
 
@@ -180,8 +172,7 @@ export function RepositoriesView() {
 						Repositories
 					</h1>
 					<p className="text-[13px] text-[#475569] dark:text-[#94A3B8]">
-						Configure watched branches, ignored paths, model profiles, and
-						cross-repo dependencies.
+						Configure watched branches, ignored paths, model profiles, and cross-repo dependencies.
 					</p>
 				</div>
 				<button
@@ -230,9 +221,7 @@ export function RepositoriesView() {
 							</label>
 							<input
 								value={form.watchedBranches}
-								onChange={(e) =>
-									setForm({ ...form, watchedBranches: e.target.value })
-								}
+								onChange={(e) => setForm({ ...form, watchedBranches: e.target.value })}
 								className="w-full rounded-md border border-[#E2E8F0] px-3 py-1.5 font-mono text-[13px] dark:border-[#334155] dark:bg-[#0F172A]"
 							/>
 						</div>
@@ -242,9 +231,7 @@ export function RepositoriesView() {
 							</label>
 							<input
 								value={form.installationId}
-								onChange={(e) =>
-									setForm({ ...form, installationId: e.target.value })
-								}
+								onChange={(e) => setForm({ ...form, installationId: e.target.value })}
 								placeholder="12345678"
 								className="w-full rounded-md border border-[#E2E8F0] px-3 py-1.5 font-mono text-[13px] dark:border-[#334155] dark:bg-[#0F172A]"
 							/>
@@ -284,9 +271,7 @@ export function RepositoriesView() {
 								<input
 									type="checkbox"
 									checked={form.requireLinkedIssue}
-									onChange={(e) =>
-										setForm({ ...form, requireLinkedIssue: e.target.checked })
-									}
+									onChange={(e) => setForm({ ...form, requireLinkedIssue: e.target.checked })}
 									className="rounded border-[#E2E8F0] text-[#2563EB]"
 								/>
 								Require linked issue before reviewing
@@ -300,9 +285,7 @@ export function RepositoriesView() {
 						<textarea
 							rows={2}
 							value={form.policyInstructions}
-							onChange={(e) =>
-								setForm({ ...form, policyInstructions: e.target.value })
-							}
+							onChange={(e) => setForm({ ...form, policyInstructions: e.target.value })}
 							placeholder="e.g. All billing routes must verify entitlement balance server-side."
 							className="w-full rounded-md border border-[#E2E8F0] px-3 py-1.5 text-[13px] dark:border-[#334155] dark:bg-[#0F172A]"
 						/>
@@ -320,11 +303,7 @@ export function RepositoriesView() {
 							disabled={saving}
 							className="rounded-md bg-[#2563EB] px-4 py-1.5 text-[13px] font-medium text-white hover:bg-[#1D4ED8] disabled:opacity-50"
 						>
-							{saving
-								? "Saving..."
-								: editingRepoId
-									? "Update Repository"
-									: "Save Repository"}
+							{saving ? "Saving..." : editingRepoId ? "Update Repository" : "Save Repository"}
 						</button>
 					</div>
 				</form>
@@ -345,38 +324,25 @@ export function RepositoriesView() {
 						<tbody className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
 							{loading && (
 								<tr>
-									<td
-										colSpan={5}
-										className="px-4 py-8 text-center text-[#64748B]"
-									>
+									<td colSpan={5} className="px-4 py-8 text-center text-[#64748B]">
 										Loading repositories...
 									</td>
 								</tr>
 							)}
 							{!loading && repos.length === 0 && (
 								<tr>
-									<td
-										colSpan={5}
-										className="px-4 py-8 text-center text-[#64748B]"
-									>
+									<td colSpan={5} className="px-4 py-8 text-center text-[#64748B]">
 										No repositories connected yet.
 									</td>
 								</tr>
 							)}
 							{repos.map((repo) => (
-								<tr
-									key={repo.id}
-									className="hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B]/60"
-								>
-									<td className="px-4 py-3 font-mono font-medium">
-										{repo.fullName}
-									</td>
+								<tr key={repo.id} className="hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B]/60">
+									<td className="px-4 py-3 font-mono font-medium">{repo.fullName}</td>
 									<td className="px-4 py-3 font-mono text-[12px] text-[#475569] dark:text-[#94A3B8]">
 										{repo.watchedBranches.join(", ")}
 									</td>
-									<td className="px-4 py-3 font-mono text-[12px]">
-										{repo.defaultModelProfile}
-									</td>
+									<td className="px-4 py-3 font-mono text-[12px]">{repo.defaultModelProfile}</td>
 									<td className="px-4 py-3 text-[12px]">
 										{repo.requireLinkedIssue ? "Required" : "Optional"}
 									</td>
@@ -416,47 +382,32 @@ export function RepositoriesView() {
 			{selectedRepo && (
 				<div className="shadow-card space-y-4 rounded-lg border border-[#E2E8F0] bg-white p-5 dark:border-[#1E293B] dark:bg-[#111827]">
 					<h2 className="text-[15px] font-semibold">
-						Cross-Repo Dependencies for{" "}
-						<span className="font-mono">{selectedRepo.fullName}</span>
+						Cross-Repo Dependencies for <span className="font-mono">{selectedRepo.fullName}</span>
 					</h2>
 					{deps.length === 0 ? (
-						<p className="text-[13px] text-[#64748B]">
-							No dependencies linked yet.
-						</p>
+						<p className="text-[13px] text-[#64748B]">No dependencies linked yet.</p>
 					) : (
 						<ul className="divide-y divide-[#E2E8F0] text-[13px] dark:divide-[#1E293B]">
 							{deps.map((d) => (
-								<li
-									key={d.id}
-									className="flex items-center justify-between py-2"
-								>
+								<li key={d.id} className="flex items-center justify-between py-2">
 									<div>
-										<span className="font-mono font-medium">
-											{d.targetFullName}
-										</span>{" "}
+										<span className="font-mono font-medium">{d.targetFullName}</span>{" "}
 										<span className="text-[#64748B]">({d.relationship})</span>
 										{d.contractHint && (
-											<div className="font-mono text-[12px] text-[#475569]">
-												{d.contractHint}
-											</div>
+											<div className="font-mono text-[12px] text-[#475569]">{d.contractHint}</div>
 										)}
 									</div>
 									<button
 										onClick={async () => {
 											setError(null);
 											try {
-												await apiFetch(
-													`/admin/api/repos/${selectedRepo.id}/dependencies/${d.id}`,
-													{
-														method: "DELETE",
-													},
-												);
+												await apiFetch(`/admin/api/repos/${selectedRepo.id}/dependencies/${d.id}`, {
+													method: "DELETE",
+												});
 												await loadDeps(selectedRepo);
 											} catch (err) {
 												setError(
-													err instanceof Error
-														? err.message
-														: "Failed to remove dependency",
+													err instanceof Error ? err.message : "Failed to remove dependency",
 												);
 											}
 										}}
@@ -468,16 +419,11 @@ export function RepositoriesView() {
 							))}
 						</ul>
 					)}
-					<form
-						onSubmit={(e) => void handleAddDep(e)}
-						className="grid gap-3 md:grid-cols-4"
-					>
+					<form onSubmit={(e) => void handleAddDep(e)} className="grid gap-3 md:grid-cols-4">
 						<select
 							required
 							value={depForm.targetRepoId}
-							onChange={(e) =>
-								setDepForm({ ...depForm, targetRepoId: e.target.value })
-							}
+							onChange={(e) => setDepForm({ ...depForm, targetRepoId: e.target.value })}
 							className="rounded-md border border-[#E2E8F0] px-2.5 py-1.5 text-[13px] dark:border-[#334155] dark:bg-[#0F172A]"
 						>
 							<option value="">Target repo...</option>
@@ -491,17 +437,13 @@ export function RepositoriesView() {
 						</select>
 						<input
 							value={depForm.relationship}
-							onChange={(e) =>
-								setDepForm({ ...depForm, relationship: e.target.value })
-							}
+							onChange={(e) => setDepForm({ ...depForm, relationship: e.target.value })}
 							placeholder="calls_http_api"
 							className="rounded-md border border-[#E2E8F0] px-2.5 py-1.5 font-mono text-[13px] dark:border-[#334155] dark:bg-[#0F172A]"
 						/>
 						<input
 							value={depForm.contractHint}
-							onChange={(e) =>
-								setDepForm({ ...depForm, contractHint: e.target.value })
-							}
+							onChange={(e) => setDepForm({ ...depForm, contractHint: e.target.value })}
 							placeholder="openapi/payments.yaml"
 							className="rounded-md border border-[#E2E8F0] px-2.5 py-1.5 font-mono text-[13px] dark:border-[#334155] dark:bg-[#0F172A]"
 						/>

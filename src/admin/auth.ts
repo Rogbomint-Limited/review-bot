@@ -46,10 +46,7 @@ export function createSessionToken(user: AdminUser, key?: string): string {
 	return encryptSecret(JSON.stringify(payload), key || getSessionKey());
 }
 
-export function verifySessionToken(
-	token: string,
-	key?: string,
-): AdminUser | null {
+export function verifySessionToken(token: string, key?: string): AdminUser | null {
 	try {
 		const raw = decryptSecret(token, key || getSessionKey());
 		const parsed = JSON.parse(raw) as SessionPayload;
@@ -62,11 +59,7 @@ export function verifySessionToken(
 	}
 }
 
-export function isEmailAllowed(
-	email: string,
-	allowlist: string[],
-	isProduction: boolean,
-): boolean {
+export function isEmailAllowed(email: string, allowlist: string[], isProduction: boolean): boolean {
 	const normalized = email.trim().toLowerCase();
 	if (!normalized) return false;
 	if (allowlist.length === 0) {
@@ -97,21 +90,13 @@ export function isGithubUserAllowed(params: {
 	const emailLower = params.email.toLowerCase();
 	const orgsLower = new Set(params.orgs.map((o) => o.toLowerCase()));
 
-	if (params.allowedLogins.some((l) => l.toLowerCase() === loginLower))
-		return true;
-	if (
-		emailLower &&
-		params.allowedEmails.some((e) => e.toLowerCase() === emailLower)
-	)
-		return true;
-	if (params.allowedOrgs.some((o) => orgsLower.has(o.toLowerCase())))
-		return true;
+	if (params.allowedLogins.some((l) => l.toLowerCase() === loginLower)) return true;
+	if (emailLower && params.allowedEmails.some((e) => e.toLowerCase() === emailLower)) return true;
+	if (params.allowedOrgs.some((o) => orgsLower.has(o.toLowerCase()))) return true;
 	return false;
 }
 
-export function extractAuthenticatedUser(
-	request: FastifyRequest,
-): AdminUser | null {
+export function extractAuthenticatedUser(request: FastifyRequest): AdminUser | null {
 	const env = getEnv();
 
 	// 1. Check Authorization: Bearer <ADMIN_TOKEN> for headless API/CI calls
@@ -160,10 +145,7 @@ function setSessionCookie(reply: FastifyReply, user: AdminUser): void {
 	});
 }
 
-function setOAuthStateCookie(
-	reply: FastifyReply,
-	payload: OAuthStatePayload,
-): void {
+function setOAuthStateCookie(reply: FastifyReply, payload: OAuthStatePayload): void {
 	const env = getEnv();
 	const token = encryptSecret(JSON.stringify(payload), getSessionKey());
 	reply.setCookie(OAUTH_STATE_COOKIE_NAME, token, {
@@ -175,15 +157,11 @@ function setOAuthStateCookie(
 	});
 }
 
-function readOAuthStateCookie(
-	request: FastifyRequest,
-): OAuthStatePayload | null {
+function readOAuthStateCookie(request: FastifyRequest): OAuthStatePayload | null {
 	const raw = request.cookies?.[OAUTH_STATE_COOKIE_NAME];
 	if (!raw) return null;
 	try {
-		const parsed = JSON.parse(
-			decryptSecret(raw, getSessionKey()),
-		) as OAuthStatePayload;
+		const parsed = JSON.parse(decryptSecret(raw, getSessionKey())) as OAuthStatePayload;
 		if (!parsed.exp || Date.now() > parsed.exp) return null;
 		return parsed;
 	} catch {
@@ -283,22 +261,12 @@ export async function registerAuthRoutes(app: FastifyInstance): Promise<void> {
 
 			const claims = tokens.claims();
 			const email = String(claims?.email ?? "");
-			const name = String(
-				claims?.name ?? claims?.preferred_username ?? email ?? "Admin",
-			);
+			const name = String(claims?.name ?? claims?.preferred_username ?? email ?? "Admin");
 			const sub = String(claims?.sub ?? email);
 
-			if (
-				!isEmailAllowed(
-					email,
-					env.ALLOWED_ADMIN_EMAILS,
-					env.NODE_ENV === "production",
-				)
-			) {
+			if (!isEmailAllowed(email, env.ALLOWED_ADMIN_EMAILS, env.NODE_ENV === "production")) {
 				logger.warn({ email }, "OIDC login rejected by allowlist");
-				return reply.redirect(
-					`${env.APP_BASE_URL}/admin/login?error=unauthorized`,
-				);
+				return reply.redirect(`${env.APP_BASE_URL}/admin/login?error=unauthorized`);
 			}
 
 			setSessionCookie(reply, {
@@ -310,9 +278,7 @@ export async function registerAuthRoutes(app: FastifyInstance): Promise<void> {
 			return reply.redirect(`${env.APP_BASE_URL}/admin/reviews`);
 		} catch (err) {
 			logger.error({ err }, "OIDC callback failed");
-			return reply.redirect(
-				`${env.APP_BASE_URL}/admin/login?error=oidc_failed`,
-			);
+			return reply.redirect(`${env.APP_BASE_URL}/admin/login?error=oidc_failed`);
 		}
 	});
 
@@ -335,9 +301,7 @@ export async function registerAuthRoutes(app: FastifyInstance): Promise<void> {
 			scope: "read:user user:email read:org",
 			state,
 		});
-		return reply.redirect(
-			`https://github.com/login/oauth/authorize?${params.toString()}`,
-		);
+		return reply.redirect(`https://github.com/login/oauth/authorize?${params.toString()}`);
 	});
 
 	app.get("/admin/api/auth/callback/github", async (request, reply) => {
@@ -356,33 +320,26 @@ export async function registerAuthRoutes(app: FastifyInstance): Promise<void> {
 			!query.state ||
 			!safeEqual(query.state, saved.state)
 		) {
-			return reply.redirect(
-				`${env.APP_BASE_URL}/admin/login?error=invalid_state`,
-			);
+			return reply.redirect(`${env.APP_BASE_URL}/admin/login?error=invalid_state`);
 		}
 
 		try {
-			const tokenRes = await fetch(
-				"https://github.com/login/oauth/access_token",
-				{
-					method: "POST",
-					headers: {
-						accept: "application/json",
-						"content-type": "application/json",
-					},
-					body: JSON.stringify({
-						client_id: env.GITHUB_OAUTH_CLIENT_ID,
-						client_secret: env.GITHUB_OAUTH_CLIENT_SECRET,
-						code: query.code,
-						redirect_uri: env.GITHUB_OAUTH_REDIRECT_URI,
-					}),
+			const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
+				method: "POST",
+				headers: {
+					accept: "application/json",
+					"content-type": "application/json",
 				},
-			);
+				body: JSON.stringify({
+					client_id: env.GITHUB_OAUTH_CLIENT_ID,
+					client_secret: env.GITHUB_OAUTH_CLIENT_SECRET,
+					code: query.code,
+					redirect_uri: env.GITHUB_OAUTH_REDIRECT_URI,
+				}),
+			});
 			const tokenJson = (await tokenRes.json()) as { access_token?: string };
 			if (!tokenJson.access_token) {
-				return reply.redirect(
-					`${env.APP_BASE_URL}/admin/login?error=token_exchange_failed`,
-				);
+				return reply.redirect(`${env.APP_BASE_URL}/admin/login?error=token_exchange_failed`);
 			}
 
 			const ghHeaders = {
@@ -414,8 +371,7 @@ export async function registerAuthRoutes(app: FastifyInstance): Promise<void> {
 			}[];
 
 			const primaryEmail =
-				(Array.isArray(ghEmails) &&
-					ghEmails.find((e) => e.primary && e.verified)?.email) ||
+				(Array.isArray(ghEmails) && ghEmails.find((e) => e.primary && e.verified)?.email) ||
 				ghUser.email ||
 				"";
 			const orgLogins = Array.isArray(ghOrgs) ? ghOrgs.map((o) => o.login) : [];
@@ -435,9 +391,7 @@ export async function registerAuthRoutes(app: FastifyInstance): Promise<void> {
 					{ login: ghUser.login, primaryEmail, orgLogins },
 					"GitHub OAuth login rejected by allowlist",
 				);
-				return reply.redirect(
-					`${env.APP_BASE_URL}/admin/login?error=unauthorized`,
-				);
+				return reply.redirect(`${env.APP_BASE_URL}/admin/login?error=unauthorized`);
 			}
 
 			setSessionCookie(reply, {
@@ -450,9 +404,7 @@ export async function registerAuthRoutes(app: FastifyInstance): Promise<void> {
 			return reply.redirect(`${env.APP_BASE_URL}/admin/reviews`);
 		} catch (err) {
 			logger.error({ err }, "GitHub OAuth callback failed");
-			return reply.redirect(
-				`${env.APP_BASE_URL}/admin/login?error=github_failed`,
-			);
+			return reply.redirect(`${env.APP_BASE_URL}/admin/login?error=github_failed`);
 		}
 	});
 }

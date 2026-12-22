@@ -7,12 +7,12 @@ services:
       POSTGRES_PASSWORD: bot
       POSTGRES_DB: pr_review_bot
     ports:
-      - '5432:5432'
+      - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./docker/init-pgvector.sql:/docker-entrypoint-initdb.d/01-init-pgvector.sql:ro
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U bot -d pr_review_bot']
+      test: ["CMD-SHELL", "pg_isready -U bot -d pr_review_bot"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -20,13 +20,13 @@ services:
   redis:
     image: redis:7-alpine
     container_name: pr-review-bot-redis
-    command: ['redis-server', '--appendonly', 'yes']
+    command: ["redis-server", "--appendonly", "yes"]
     ports:
-      - '6379:6379'
+      - "6379:6379"
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ['CMD', 'redis-cli', 'ping']
+      test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 10
