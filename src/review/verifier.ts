@@ -140,6 +140,7 @@ export async function runBlockerEvidenceGate(params: {
 	allPrFiles?: FileDiff[];
 	context: GroundedContext;
 	llm: LlmPort;
+	onUsage?: (usage: { inputTokens: number; outputTokens: number }) => void;
 }): Promise<VerifiedFinding[]> {
 	const candidates = params.findings.filter(shouldVerifyCandidate);
 	if (candidates.length === 0) return params.findings;
@@ -193,8 +194,10 @@ export async function runBlockerEvidenceGate(params: {
 			profile: "fast",
 			systemPrompt: VERIFIER_SYSTEM_PROMPT,
 			userPrompt,
+			maxTokens: 600,
 			temperature: 0.0,
 		});
+		params.onUsage?.({ inputTokens: res.inputTokens, outputTokens: res.outputTokens });
 		const parsed = verifierOutputSchema.parse(JSON.parse(extractJsonObject(res.text)));
 		const decisionMap = new Map(parsed.decisions.map((d) => [d.fingerprint, d]));
 

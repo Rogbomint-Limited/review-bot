@@ -3,7 +3,8 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { getEnv } from "../config/env.js";
 import { logger } from "../config/logger.js";
 import { db } from "../db/index.js";
-import { auditLogs, repos } from "../db/schema.js";
+import { auditLogs, prStates, repos } from "../db/schema.js";
+import { extractGithubIssueRefs } from "../issues/github.js";
 import { GitHubAppAdapter } from "../providers/github.js";
 import { claimDeliveryId, getQueues } from "../queue/queues.js";
 
@@ -83,7 +84,36 @@ export async function registerWebhookRoutes(app: FastifyInstance): Promise<void>
 				if (action === "edited") {
 					const changes = (payload?.changes ?? {}) as Record<string, unknown>;
 					if (!changes.body && !changes.title && !changes.base) {
-						return reply.code(200).send({ ok: true, ignored: "edit did not change body/title/base" });
+						return reply
+							.code(200)
+							.send({ ok: true, ignored: "edit did not change body/title/base" });
+					}
+
+					if (!changes.base && headSha) {
+						const [existingState] = await db
+							.select()
+							.from(prStates)
+							.where(and(eq(prStates.repoId, repo.id), eq(prStates.prNumber, prNumber)))
+							.limit(1);
+
+						if (existingState?.lastReviewedSha === headSha) {
+							const prTitle = String(payload?.pull_request?.title ?? "");
+							const prBody = String(payload?.pull_request?.body ?? "");
+							const currentRefIds = new Set(
+								extractGithubIssueRefs(`${prTitle}\n${prBody}`, repo.fullName).map((r) =>
+									`${r.repoFullName}#${r.issueNumber}`.toLowerCase(),
+								),
+							);
+							const existingRefIds = new Set(
+								(existingState.linkedIssues ?? []).map((i) => i.id.toLowerCase()),
+							);
+							const hasNewIssueRef = [...currentRefIds].some((id) => !existingRefIds.has(id));
+							if (!hasNewIssueRef) {
+								return reply
+									.code(200)
+									.send({ ok: true, ignored: "edit at reviewed sha added no new issue refs" });
+							}
+						}
 					}
 				}
 

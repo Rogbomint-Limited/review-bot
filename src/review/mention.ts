@@ -112,6 +112,7 @@ export async function processHandleMentionJob(
 		profile: "fast",
 		systemPrompt: MENTION_SYSTEM_PROMPT,
 		userPrompt,
+		maxTokens: 800,
 		temperature: 0.1,
 	});
 
@@ -142,6 +143,10 @@ export async function processHandleMentionJob(
 			commentId: data.commentId,
 			updatedFindingIds,
 			statusUpdates: parsed.status_updates,
+			tokenUsage: {
+				fastInputTokens: res.inputTokens,
+				fastOutputTokens: res.outputTokens,
+			},
 		},
 	});
 

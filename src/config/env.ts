@@ -60,11 +60,17 @@ const envSchema = z.object({
 	LLM_FAST_BASE_URL: z.string().default("https://api.openai.com/v1"),
 	LLM_FAST_API_KEY: z.string().optional().default(""),
 	LLM_FAST_MODEL: z.string().default("gpt-4o-mini"),
+	LLM_FAST_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().default(1200),
 
 	LLM_DEEP_PROVIDER: z.enum(["openai", "anthropic"]).default("openai"),
 	LLM_DEEP_BASE_URL: z.string().default("https://api.openai.com/v1"),
 	LLM_DEEP_API_KEY: z.string().optional().default(""),
 	LLM_DEEP_MODEL: z.string().default("gpt-4o"),
+	LLM_DEEP_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().default(1800),
+	LLM_DEEP_REASONING_EFFORT: z
+		.enum(["", "none", "minimal", "low", "medium", "high"])
+		.optional()
+		.default(""),
 
 	EMBEDDING_BASE_URL: z.string().default("https://api.openai.com/v1"),
 	EMBEDDING_API_KEY: z.string().optional().default(""),
