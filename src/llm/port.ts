@@ -50,6 +50,9 @@ export class TieredLlmAdapter implements LlmPort {
 		).replace(/\/+$/, "");
 		const apiKey = req.profile === "deep" ? env.LLM_DEEP_API_KEY : env.LLM_FAST_API_KEY;
 		const model = req.profile === "deep" ? env.LLM_DEEP_MODEL : env.LLM_FAST_MODEL;
+		const defaultMaxTokens =
+			req.profile === "deep" ? env.LLM_DEEP_MAX_OUTPUT_TOKENS : env.LLM_FAST_MAX_OUTPUT_TOKENS;
+		const maxTokens = req.maxTokens ?? defaultMaxTokens;
 
 		if (!apiKey) {
 			throw new Error(`Missing API key for LLM profile "${req.profile}"`);
@@ -65,7 +68,7 @@ export class TieredLlmAdapter implements LlmPort {
 				},
 				body: JSON.stringify({
 					model,
-					max_tokens: req.maxTokens ?? 4096,
+					max_tokens: maxTokens,
 					temperature: req.temperature ?? 0.1,
 					system: [
 						{
@@ -102,22 +105,27 @@ export class TieredLlmAdapter implements LlmPort {
 		}
 
 		// OpenAI-compatible chat completions
+		const openaiBody: Record<string, unknown> = {
+			model,
+			temperature: req.temperature ?? 0.1,
+			max_tokens: maxTokens,
+			response_format: { type: "json_object" },
+			messages: [
+				{ role: "system", content: req.systemPrompt },
+				{ role: "user", content: req.userPrompt },
+			],
+		};
+		if (req.profile === "deep" && env.LLM_DEEP_REASONING_EFFORT) {
+			openaiBody.reasoning_effort = env.LLM_DEEP_REASONING_EFFORT;
+		}
+
 		const response = await this.fetchImpl(`${baseUrl}/chat/completions`, {
 			method: "POST",
 			headers: {
 				"content-type": "application/json",
 				authorization: `Bearer ${apiKey}`,
 			},
-			body: JSON.stringify({
-				model,
-				temperature: req.temperature ?? 0.1,
-				max_tokens: req.maxTokens ?? 4096,
-				response_format: { type: "json_object" },
-				messages: [
-					{ role: "system", content: req.systemPrompt },
-					{ role: "user", content: req.userPrompt },
-				],
-			}),
+			body: JSON.stringify(openaiBody),
 		});
 
 		if (!response.ok) {
