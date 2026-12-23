@@ -111,6 +111,19 @@ describe("GitHub webhook signature & issue parsing", () => {
 		]);
 	});
 
+	it("extracts full GitHub issue URLs, markdown-wrapped refs, and no-space prefixes", () => {
+		const refs = extractGithubIssueRefs(
+			"See https://github.com/acme/web/issues/55, `#12`, **#34**, and Fixes#78.",
+			"acme/api",
+		);
+		expect(refs).toEqual([
+			{ repoFullName: "acme/web", issueNumber: 55 },
+			{ repoFullName: "acme/api", issueNumber: 12 },
+			{ repoFullName: "acme/api", issueNumber: 34 },
+			{ repoFullName: "acme/api", issueNumber: 78 },
+		]);
+	});
+
 	it("parses acceptance criteria and scope exclusions", () => {
 		const parsed = parseIssueSections(`
 ## Acceptance Criteria

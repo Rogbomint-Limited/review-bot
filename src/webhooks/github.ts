@@ -80,7 +80,17 @@ export async function registerWebhookRoutes(app: FastifyInstance): Promise<void>
 					return reply.code(200).send({ ok: true, ignored: "invalid pr number" });
 				}
 
-				const jobId = `review-${repo.id}-${prNumber}-${headSha.slice(0, 12) || action}`;
+				if (action === "edited") {
+					const changes = (payload?.changes ?? {}) as Record<string, unknown>;
+					if (!changes.body && !changes.title && !changes.base) {
+						return reply.code(200).send({ ok: true, ignored: "edit did not change body/title/base" });
+					}
+				}
+
+				const jobId =
+					action === "edited"
+						? `review-${repo.id}-${prNumber}-edited-${deliveryId || Date.now()}`
+						: `review-${repo.id}-${prNumber}-${headSha.slice(0, 12) || action}`;
 				await queues.reviewPr.add(
 					"review_pr",
 					{
