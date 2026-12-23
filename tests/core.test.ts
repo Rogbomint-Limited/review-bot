@@ -392,6 +392,20 @@ describe("verifier hunk validation & verdict reconciliation", () => {
 				ciStatus: { state: "success", checks: [] },
 			}),
 		).toBe("changes_requested");
+		expect(
+			reconcileVerdict({
+				findings: deduped,
+				ciStatus: { state: "success", checks: [] },
+				hasFailedBundles: true,
+			}),
+		).toBe("requires_verification");
+		expect(
+			reconcileVerdict({
+				findings: [{ ...deduped[0], severity: "blocker" }],
+				ciStatus: { state: "success", checks: [] },
+				hasFailedBundles: true,
+			}),
+		).toBe("changes_requested");
 	});
 
 	it("includes PR File Manifest in reviewer prompt for multi-bundle and omitted-patch files", () => {

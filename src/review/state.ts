@@ -85,6 +85,7 @@ function formatSummaryMarkdown(params: {
 	nonInlineFindings: VerifiedFinding[];
 	crossRepoNotes: string[];
 	linkedIssueIds: string[];
+	failedBundles?: number;
 }): string {
 	const headingMap = {
 		approved: "✅ **PR Review Verdict: Approved**",
@@ -93,6 +94,11 @@ function formatSummaryMarkdown(params: {
 	};
 
 	const parts: string[] = [headingMap[params.verdict]];
+	if (params.failedBundles && params.failedBundles > 0) {
+		parts.push(
+			`> [!WARNING]\n> **Incomplete review:** ${params.failedBundles} bundle${params.failedBundles === 1 ? "" : "s"} failed to review due to transient errors. Manual verification is recommended.`,
+		);
+	}
 	if (params.linkedIssueIds.length > 0) {
 		parts.push(`**Linked Issues:** ${params.linkedIssueIds.join(", ")}`);
 	}
@@ -363,6 +369,7 @@ export async function processReviewPrJob(
 	const finalVerdict = reconcileVerdict({
 		findings: verifiedFindings,
 		ciStatus,
+		hasFailedBundles: failedBundles > 0,
 	});
 	const inlineFindings = verifiedFindings.filter((f) => f.inlineValid && f.file_path && f.line);
 	const nonInlineFindings = verifiedFindings.filter(
@@ -376,6 +383,7 @@ export async function processReviewPrJob(
 		nonInlineFindings,
 		crossRepoNotes: [...new Set(allCrossRepoNotes)],
 		linkedIssueIds: gate.linkedIssues.map((i) => i.id),
+		failedBundles,
 	});
 
 	const inlineComments: ReviewCommentInput[] = inlineFindings.map((f) => ({

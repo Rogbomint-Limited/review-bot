@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
+import { logger } from "../config/logger.js";
 import { db } from "../db/index.js";
 import { auditLogs, prStates, repos, reviewFindings } from "../db/schema.js";
 import { retrieveActiveKbChunks } from "../kb/retriever.js";
@@ -134,6 +135,21 @@ export async function processHandleMentionJob(
 		updatedFindingIds.push(update.finding_id);
 	}
 
+	const tokenUsage = {
+		fastInputTokens: res.inputTokens,
+		fastOutputTokens: res.outputTokens,
+	};
+	logger.info(
+		{
+			repo: repo.fullName,
+			prNumber: data.prNumber,
+			commentId: data.commentId,
+			updatedFindingCount: updatedFindingIds.length,
+			tokenUsage,
+		},
+		"Mention reply published",
+	);
+
 	await db.insert(auditLogs).values({
 		actor: data.commentAuthor,
 		action: "mention.replied",
@@ -143,10 +159,7 @@ export async function processHandleMentionJob(
 			commentId: data.commentId,
 			updatedFindingIds,
 			statusUpdates: parsed.status_updates,
-			tokenUsage: {
-				fastInputTokens: res.inputTokens,
-				fastOutputTokens: res.outputTokens,
-			},
+			tokenUsage,
 		},
 	});
 

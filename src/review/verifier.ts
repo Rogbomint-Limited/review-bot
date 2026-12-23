@@ -218,9 +218,11 @@ export function reconcileVerdict(params: {
 	findings: VerifiedFinding[];
 	ciStatus: CiStatus;
 	hasMissingIssue?: boolean;
+	hasFailedBundles?: boolean;
 }): "approved" | "changes_requested" | "requires_verification" {
 	if (params.hasMissingIssue) return "requires_verification";
 	if (params.findings.some((f) => f.severity === "blocker")) return "changes_requested";
+	if (params.hasFailedBundles) return "requires_verification";
 	if (params.findings.some((f) => f.source === "cross_repo")) return "requires_verification";
 	if (params.ciStatus.state === "failure") return "requires_verification";
 	return "approved";
