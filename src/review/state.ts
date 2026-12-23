@@ -21,6 +21,63 @@ import {
 	type VerifiedFinding,
 } from "./verifier.js";
 
+const ALERT_TYPE_BY_SEVERITY: Record<VerifiedFinding["severity"], string> = {
+	blocker: "CAUTION",
+	warning: "WARNING",
+	suggestion: "TIP",
+};
+
+const SOURCE_LABEL_MAP: Record<VerifiedFinding["source"], string> = {
+	issue_ac: "Acceptance Criteria",
+	kb_policy: "Policy",
+	code_quality: "Code Quality",
+	security: "Security",
+	cross_repo: "Cross-Repo",
+};
+
+function quoteLines(text: string): string {
+	return text
+		.split(/\r?\n/)
+		.map((line) => (line.length > 0 ? `> ${line}` : ">"))
+		.join("\n");
+}
+
+export function formatFindingMarkdown(f: VerifiedFinding): string {
+	const alertType = ALERT_TYPE_BY_SEVERITY[f.severity] ?? "NOTE";
+	const sourceLabel = SOURCE_LABEL_MAP[f.source] ?? f.source;
+	const location = f.file_path ? `\`${f.file_path}${f.line ? `:${f.line}` : ""}\`` : null;
+
+	const headerLines = [`> [!${alertType}]`, `> **${f.title}** · \`${sourceLabel}\``];
+	if (location) {
+		headerLines.push(`> ${location}`);
+	}
+
+	const description = f.description.trim();
+	if (description) {
+		headerLines.push(">", quoteLines(description));
+	}
+
+	const sections: string[] = [headerLines.join("\n")];
+
+	const suggestedFix = f.suggested_fix?.trim();
+	if (suggestedFix) {
+		if (suggestedFix.startsWith("```suggestion")) {
+			sections.push(`**Suggested fix:**\n${suggestedFix}`);
+		} else {
+			sections.push(`**Suggested fix:** ${suggestedFix}`);
+		}
+	}
+
+	const evidence = f.evidence.trim();
+	if (evidence) {
+		sections.push(
+			`<details>\n<summary><sub>Evidence</sub></summary>\n\n<sub>${evidence}</sub>\n\n</details>`,
+		);
+	}
+
+	return sections.join("\n\n");
+}
+
 function formatSummaryMarkdown(params: {
 	verdict: "approved" | "changes_requested" | "requires_verification";
 	summaries: string[];
@@ -62,14 +119,7 @@ function formatSummaryMarkdown(params: {
 	}
 	if (params.nonInlineFindings.length > 0) {
 		parts.push(
-			`### Findings\n${params.nonInlineFindings
-				.map(
-					(f) =>
-						`- **[${f.severity.toUpperCase()} / ${f.source}]** ${f.title}${
-							f.file_path ? ` (\`${f.file_path}${f.line ? `:${f.line}` : ""}\`)` : ""
-						}\n  ${f.description}${f.evidence ? `\n  *Evidence:* ${f.evidence}` : ""}`,
-				)
-				.join("\n")}`,
+			`### Findings\n\n${params.nonInlineFindings.map((f) => formatFindingMarkdown(f)).join("\n\n")}`,
 		);
 	}
 	if (params.crossRepoNotes.length > 0) {
@@ -305,9 +355,7 @@ export async function processReviewPrJob(
 		path: f.file_path!,
 		line: f.line!,
 		side: f.side,
-		body: `**[${f.severity.toUpperCase()} · ${f.source}] ${f.title}**\n\n${f.description}${
-			f.evidence ? `\n\n*Evidence:* ${f.evidence}` : ""
-		}${f.suggested_fix ? `\n\n*Suggested fix:* ${f.suggested_fix}` : ""}`,
+		body: formatFindingMarkdown(f),
 	}));
 
 	const githubEvent = finalVerdict === "changes_requested" ? "REQUEST_CHANGES" : "COMMENT";
