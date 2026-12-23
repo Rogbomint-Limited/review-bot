@@ -2,6 +2,7 @@ import { createAppAuth } from "@octokit/auth-app";
 import { Octokit } from "@octokit/rest";
 import { decryptSecret } from "../config/crypto.js";
 import { getEnv } from "../config/env.js";
+import { logger } from "../config/logger.js";
 import type { RepoConfig } from "../providers/types.js";
 import type { IssueProvider, IssueRef, LinkedIssue } from "./types.js";
 
@@ -17,14 +18,22 @@ export function extractGithubIssueRefs(text: string, defaultRepoFullName: string
 		refs.push({ repoFullName, issueNumber });
 	};
 
+	// Match full GitHub issue URLs: https://github.com/org/repo/issues/123
+	const issueUrlRe =
+		/https?:\/\/github\.com\/([a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+)\/issues\/(\d+)\b/gi;
+	for (const match of text.matchAll(issueUrlRe)) {
+		addRef(match[1], Number(match[2]));
+	}
+
 	// Match cross-repo references: org/repo#123
 	const crossRepoRe = /\b([a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+)#(\d+)\b/g;
 	for (const match of text.matchAll(crossRepoRe)) {
 		addRef(match[1], Number(match[2]));
 	}
 
-	// Match local references: #123, Fixes #123, Closes #123, or branch patterns like feat/123-something
-	const localHashRe = /(?:^|[\s([:,;])#(\d+)\b/g;
+	// Match local references: #123, `#123`, **#123**, Fixes #123, Fixes#123
+	const localHashRe =
+		/(?:^|[\s([:,;`*_'"]|\b(?:fix(?:es|ed)?|close[sd]?|resolve[sd]?|refs?|issue))#(\d+)\b/gi;
 	for (const match of text.matchAll(localHashRe)) {
 		addRef(defaultRepoFullName, Number(match[1]));
 	}
@@ -135,7 +144,8 @@ export class GitHubIssuesAdapter implements IssueProvider {
 				acceptance_criteria: parsed.acceptance_criteria,
 				scope_exclusions: parsed.scope_exclusions,
 			};
-		} catch {
+		} catch (err) {
+			logger.warn({ repoFullName, issueNumber, err }, "Failed to fetch linked GitHub issue");
 			return null;
 		}
 	}
