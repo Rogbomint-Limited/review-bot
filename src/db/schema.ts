@@ -129,6 +129,23 @@ export const kbDocuments = pgTable("kb_documents", {
 	updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
+export const kbDocumentRepos = pgTable(
+	"kb_document_repos",
+	{
+		docId: uuid("doc_id")
+			.notNull()
+			.references(() => kbDocuments.id, { onDelete: "cascade" }),
+		repoId: uuid("repo_id")
+			.notNull()
+			.references(() => repos.id, { onDelete: "cascade" }),
+		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+	},
+	(table) => [
+		uniqueIndex("kb_document_repos_doc_repo_idx").on(table.docId, table.repoId),
+		index("kb_document_repos_repo_idx").on(table.repoId),
+	],
+);
+
 export const kbChunks = pgTable(
 	"kb_chunks",
 	{
@@ -240,6 +257,7 @@ export const auditLogs = pgTable(
 export type RepoRow = typeof repos.$inferSelect;
 export type RepoDependencyRow = typeof repoDependencies.$inferSelect;
 export type KbDocumentRow = typeof kbDocuments.$inferSelect;
+export type KbDocumentRepoRow = typeof kbDocumentRepos.$inferSelect;
 export type KbChunkRow = typeof kbChunks.$inferSelect;
 export type PrStateRow = typeof prStates.$inferSelect;
 export type ReviewFindingRow = typeof reviewFindings.$inferSelect;

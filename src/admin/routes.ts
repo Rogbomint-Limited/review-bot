@@ -6,6 +6,7 @@ import { db } from "../db/index.js";
 import {
 	auditLogs,
 	kbChunks,
+	kbDocumentRepos,
 	kbDocuments,
 	notificationChannels,
 	prStates,
@@ -14,6 +15,7 @@ import {
 	reviewFindings,
 } from "../db/schema.js";
 import { parseDocumentBuffer } from "../kb/parser.js";
+import { normalizeRepoIds } from "../kb/retriever.js";
 import { enqueueNotificationsForEvent, sendWebhookToChannel } from "../notify/sender.js";
 import { getQueues } from "../queue/queues.js";
 import { requireAdminAuth } from "./auth.js";
@@ -202,17 +204,27 @@ export async function registerAdminRoutes(app: FastifyInstance): Promise<void> {
 
 		// ── Knowledge Base ───────────────────────────────────────────────────────
 		instance.get("/admin/api/kb", async () => {
-			const docs = await db.select().from(kbDocuments).orderBy(desc(kbDocuments.updatedAt));
-			const chunkCounts = await db
-				.select({
-					docId: kbChunks.docId,
-					count: sql<number>`count(*)::int`,
-				})
-				.from(kbChunks)
-				.groupBy(kbChunks.docId);
+			const [docs, chunkCounts, docRepoLinks] = await Promise.all([
+				db.select().from(kbDocuments).orderBy(desc(kbDocuments.updatedAt)),
+				db
+					.select({
+						docId: kbChunks.docId,
+						count: sql<number>`count(*)::int`,
+					})
+					.from(kbChunks)
+					.groupBy(kbChunks.docId),
+				db.select().from(kbDocumentRepos),
+			]);
 			const countMap = new Map(chunkCounts.map((c) => [c.docId, c.count]));
+			const repoLinksMap = new Map<string, string[]>();
+			for (const link of docRepoLinks) {
+				const list = repoLinksMap.get(link.docId) ?? [];
+				list.push(link.repoId);
+				repoLinksMap.set(link.docId, list);
+			}
 			return docs.map(({ rawContent, ...rest }) => ({
 				...rest,
+				repoIds: normalizeRepoIds(rest.repoId, repoLinksMap.get(rest.id)),
 				preview: rawContent.slice(0, 240),
 				chunkCount: countMap.get(rest.id) ?? 0,
 			}));
@@ -222,6 +234,7 @@ export async function registerAdminRoutes(app: FastifyInstance): Promise<void> {
 			let title = "";
 			let scope: "org" | "repo" | "service" = "org";
 			let repoId: string | null = null;
+			const repoIds: string[] = [];
 			let category: "prd" | "policy" | "architecture" | "convention" | "pricing" | "admin_note" =
 				"policy";
 			let status: "draft" | "active" | "retired" = "active";
@@ -244,6 +257,22 @@ export async function registerAdminRoutes(app: FastifyInstance): Promise<void> {
 							scope = val as typeof scope;
 						}
 						if (part.fieldname === "repoId") repoId = val || null;
+						if (part.fieldname === "repoIds" && val) {
+							try {
+								const parsed = JSON.parse(val);
+								if (Array.isArray(parsed)) {
+									for (const item of parsed) {
+										if (typeof item === "string" && item.trim()) repoIds.push(item.trim());
+									}
+								} else {
+									repoIds.push(val);
+								}
+							} catch {
+								for (const item of val.split(",")) {
+									if (item.trim()) repoIds.push(item.trim());
+								}
+							}
+						}
 						if (
 							part.fieldname === "category" &&
 							["prd", "policy", "architecture", "convention", "pricing", "admin_note"].includes(val)
@@ -262,6 +291,7 @@ export async function registerAdminRoutes(app: FastifyInstance): Promise<void> {
 					title: z.string().min(1),
 					scope: z.enum(["org", "repo", "service"]).default("org"),
 					repoId: z.string().uuid().nullable().optional(),
+					repoIds: z.array(z.string().uuid()).optional(),
 					category: z
 						.enum(["prd", "policy", "architecture", "convention", "pricing", "admin_note"])
 						.default("policy"),
@@ -274,6 +304,7 @@ export async function registerAdminRoutes(app: FastifyInstance): Promise<void> {
 				title = body.title;
 				scope = body.scope;
 				repoId = body.repoId ?? null;
+				if (body.repoIds) repoIds.push(...body.repoIds);
 				category = body.category;
 				status = body.status;
 				supersedesDocId = body.supersedesDocId ?? null;
@@ -285,39 +316,60 @@ export async function registerAdminRoutes(app: FastifyInstance): Promise<void> {
 				return reply.code(400).send({ error: "Both title and document content/file are required" });
 			}
 
-			const [created] = await db
-				.insert(kbDocuments)
-				.values({
-					title,
-					scope,
-					repoId,
-					category,
-					status,
-					supersedesDocId,
-					sourceFilename: filename,
-					contentHash: hashContent(rawContent),
-					rawContent,
-					createdBy: request.adminUser?.email ?? "admin",
-				})
-				.returning();
+			const effectiveRepoIds = scope === "org" ? [] : normalizeRepoIds(repoId, repoIds);
+			const primaryRepoId = effectiveRepoIds[0] ?? null;
 
-			if (supersedesDocId) {
-				await db
-					.update(kbDocuments)
-					.set({ status: "retired", updatedAt: new Date() })
-					.where(eq(kbDocuments.id, supersedesDocId));
+			if (scope !== "org" && effectiveRepoIds.length === 0) {
+				return reply
+					.code(400)
+					.send({ error: "Select at least one repository for repo or service-scoped documents" });
 			}
+
+			const created = await db.transaction(async (tx) => {
+				const [doc] = await tx
+					.insert(kbDocuments)
+					.values({
+						title,
+						scope,
+						repoId: primaryRepoId,
+						category,
+						status,
+						supersedesDocId,
+						sourceFilename: filename,
+						contentHash: hashContent(rawContent),
+						rawContent,
+						createdBy: request.adminUser?.email ?? "admin",
+					})
+					.returning();
+
+				if (effectiveRepoIds.length > 0) {
+					await tx
+						.insert(kbDocumentRepos)
+						.values(effectiveRepoIds.map((rid) => ({ docId: doc.id, repoId: rid })))
+						.onConflictDoNothing();
+				}
+
+				if (supersedesDocId) {
+					await tx
+						.update(kbDocuments)
+						.set({ status: "retired", updatedAt: new Date() })
+						.where(eq(kbDocuments.id, supersedesDocId));
+				}
+
+				return doc;
+			});
 
 			await getQueues().ingestKb.add("ingest_kb", { docId: created.id });
 
 			await db.insert(auditLogs).values({
 				actor: request.adminUser?.email ?? "admin",
 				action: "kb.uploaded",
-				repoId,
+				repoId: primaryRepoId,
 				details: {
 					docId: created.id,
 					title,
 					scope,
+					repoIds: effectiveRepoIds,
 					category,
 					status,
 					supersedesDocId,
@@ -325,7 +377,7 @@ export async function registerAdminRoutes(app: FastifyInstance): Promise<void> {
 			});
 
 			const { rawContent: _raw, ...safe } = created;
-			return reply.code(201).send(safe);
+			return reply.code(201).send({ ...safe, repoIds: effectiveRepoIds });
 		});
 
 		instance.patch("/admin/api/kb/:id", async (request, reply) => {
@@ -333,6 +385,9 @@ export async function registerAdminRoutes(app: FastifyInstance): Promise<void> {
 			const body = z
 				.object({
 					title: z.string().min(1).optional(),
+					scope: z.enum(["org", "repo", "service"]).optional(),
+					repoId: z.string().uuid().nullable().optional(),
+					repoIds: z.array(z.string().uuid()).optional(),
 					status: z.enum(["draft", "active", "retired"]).optional(),
 					category: z
 						.enum(["prd", "policy", "architecture", "convention", "pricing", "admin_note"])
@@ -341,23 +396,72 @@ export async function registerAdminRoutes(app: FastifyInstance): Promise<void> {
 				})
 				.parse(request.body);
 
-			const [updated] = await db
-				.update(kbDocuments)
-				.set({ ...body, updatedAt: new Date() })
-				.where(eq(kbDocuments.id, id))
-				.returning();
+			const [existing] = await db.select().from(kbDocuments).where(eq(kbDocuments.id, id)).limit(1);
+			if (!existing) return reply.code(404).send({ error: "KB document not found" });
 
-			if (!updated) return reply.code(404).send({ error: "KB document not found" });
+			const nextScope = body.scope ?? existing.scope;
+			const shouldUpdateRepos =
+				body.repoIds !== undefined || body.repoId !== undefined || nextScope === "org";
+
+			const currentLinks = await db
+				.select({ repoId: kbDocumentRepos.repoId })
+				.from(kbDocumentRepos)
+				.where(eq(kbDocumentRepos.docId, id));
+
+			const nextRepoIds = shouldUpdateRepos
+				? nextScope === "org"
+					? []
+					: normalizeRepoIds(body.repoId, body.repoIds)
+				: normalizeRepoIds(
+						existing.repoId,
+						currentLinks.map((l) => l.repoId),
+					);
+
+			if (shouldUpdateRepos && nextScope !== "org" && nextRepoIds.length === 0) {
+				return reply
+					.code(400)
+					.send({ error: "Select at least one repository for repo or service-scoped documents" });
+			}
+
+			const { repoId: _ignoredRepoId, repoIds: _ignoredRepoIds, ...docUpdates } = body;
+
+			const updated = await db.transaction(async (tx) => {
+				const [doc] = await tx
+					.update(kbDocuments)
+					.set({
+						...docUpdates,
+						...(shouldUpdateRepos ? { repoId: nextRepoIds[0] ?? null } : {}),
+						updatedAt: new Date(),
+					})
+					.where(eq(kbDocuments.id, id))
+					.returning();
+
+				if (shouldUpdateRepos) {
+					await tx.delete(kbDocumentRepos).where(eq(kbDocumentRepos.docId, id));
+					if (nextRepoIds.length > 0) {
+						await tx
+							.insert(kbDocumentRepos)
+							.values(nextRepoIds.map((rid) => ({ docId: id, repoId: rid })))
+							.onConflictDoNothing();
+					}
+				}
+
+				return doc;
+			});
 
 			await db.insert(auditLogs).values({
 				actor: request.adminUser?.email ?? "admin",
 				action: body.status === "retired" ? "kb.retired" : "kb.updated",
 				repoId: updated.repoId,
-				details: { docId: id, title: updated.title, changes: body },
+				details: {
+					docId: id,
+					title: updated.title,
+					changes: { ...body, ...(shouldUpdateRepos ? { repoIds: nextRepoIds } : {}) },
+				},
 			});
 
 			const { rawContent: _raw, ...safe } = updated;
-			return safe;
+			return { ...safe, repoIds: nextRepoIds };
 		});
 
 		// ── Outbound Webhooks ────────────────────────────────────────────────────
