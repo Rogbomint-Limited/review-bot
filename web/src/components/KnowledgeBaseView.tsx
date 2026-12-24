@@ -1,4 +1,4 @@
-import { Archive, FileText, RotateCcw, Upload } from "lucide-react";
+import { Archive, FileText, Pencil, RotateCcw, Upload } from "lucide-react";
 import { useEffect, useState } from "react";
 import { apiFetch, formatRelativeTime, type KbDocItem, type RepoItem } from "../api";
 
@@ -10,13 +10,23 @@ export function KnowledgeBaseView() {
 
 	const [title, setTitle] = useState("");
 	const [scope, setScope] = useState<"org" | "repo" | "service">("org");
-	const [repoId, setRepoId] = useState("");
+	const [selectedRepoIds, setSelectedRepoIds] = useState<string[]>([]);
 	const [category, setCategory] = useState<
 		"prd" | "policy" | "architecture" | "convention" | "pricing" | "admin_note"
 	>("policy");
 	const [supersedesDocId, setSupersedesDocId] = useState("");
 	const [content, setContent] = useState("");
 	const [file, setFile] = useState<File | null>(null);
+	const [uploadError, setUploadError] = useState<string | null>(null);
+
+	const [editingDocId, setEditingDocId] = useState<string | null>(null);
+	const [editingRepoIds, setEditingRepoIds] = useState<string[]>([]);
+	const [savingRepos, setSavingRepos] = useState(false);
+
+	const repoNameMap = new Map(repos.map((r) => [r.id, r.fullName]));
+
+	const toggleRepoSelection = (list: string[], id: string): string[] =>
+		list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
 
 	const load = async () => {
 		setLoading(true);
@@ -38,11 +48,18 @@ export function KnowledgeBaseView() {
 
 	const handleUpload = async (e: React.FormEvent) => {
 		e.preventDefault();
+		setUploadError(null);
+		if (scope !== "org" && selectedRepoIds.length === 0) {
+			setUploadError("Select at least one repository for repo or service-scoped documents.");
+			return;
+		}
 		if (file) {
 			const fd = new FormData();
 			fd.append("title", title.trim());
 			fd.append("scope", scope);
-			if (repoId) fd.append("repoId", repoId);
+			if (scope !== "org") {
+				fd.append("repoIds", JSON.stringify(selectedRepoIds));
+			}
 			fd.append("category", category);
 			fd.append("status", "active");
 			if (supersedesDocId) fd.append("supersedesDocId", supersedesDocId);
@@ -54,7 +71,7 @@ export function KnowledgeBaseView() {
 				body: JSON.stringify({
 					title: title.trim(),
 					scope,
-					repoId: repoId || null,
+					repoIds: scope === "org" ? [] : selectedRepoIds,
 					category,
 					status: "active",
 					supersedesDocId: supersedesDocId || null,
@@ -65,9 +82,32 @@ export function KnowledgeBaseView() {
 		setTitle("");
 		setContent("");
 		setFile(null);
+		setSelectedRepoIds([]);
 		setSupersedesDocId("");
 		setShowUpload(false);
 		await load();
+	};
+
+	const startEditRepos = (doc: KbDocItem) => {
+		setEditingDocId(doc.id);
+		setEditingRepoIds(
+			doc.repoIds && doc.repoIds.length > 0 ? [...doc.repoIds] : doc.repoId ? [doc.repoId] : [],
+		);
+	};
+
+	const saveEditRepos = async (doc: KbDocItem) => {
+		if (editingRepoIds.length === 0) return;
+		setSavingRepos(true);
+		try {
+			await apiFetch(`/admin/api/kb/${doc.id}`, {
+				method: "PATCH",
+				body: JSON.stringify({ repoIds: editingRepoIds }),
+			});
+			setEditingDocId(null);
+			await load();
+		} finally {
+			setSavingRepos(false);
+		}
 	};
 
 	const toggleStatus = async (doc: KbDocItem) => {
@@ -171,21 +211,34 @@ export function KnowledgeBaseView() {
 						{scope !== "org" && (
 							<div>
 								<label className="mb-1 block text-[12px] font-medium text-[#475569] dark:text-[#94A3B8]">
-									Repository
+									Repositories ({selectedRepoIds.length} selected)
 								</label>
-								<select
-									required
-									value={repoId}
-									onChange={(e) => setRepoId(e.target.value)}
-									className="w-full rounded-md border border-[#E2E8F0] px-3 py-1.5 text-[13px] dark:border-[#334155] dark:bg-[#0F172A]"
-								>
-									<option value="">Select repository...</option>
+								<div className="max-h-36 space-y-1.5 overflow-y-auto rounded-md border border-[#E2E8F0] p-2.5 dark:border-[#334155] dark:bg-[#0F172A]">
+									{repos.length === 0 && (
+										<div className="text-[12px] text-[#64748B]">No repositories configured.</div>
+									)}
 									{repos.map((r) => (
-										<option key={r.id} value={r.id}>
-											{r.fullName}
-										</option>
+										<label
+											key={r.id}
+											className="flex cursor-pointer items-center gap-2 text-[12px] text-[#0F172A] dark:text-[#E2E8F0]"
+										>
+											<input
+												type="checkbox"
+												checked={selectedRepoIds.includes(r.id)}
+												onChange={() =>
+													setSelectedRepoIds((prev) => toggleRepoSelection(prev, r.id))
+												}
+												className="h-3.5 w-3.5 rounded border-[#CBD5E1] text-[#2563EB]"
+											/>
+											<span className="font-mono">{r.fullName}</span>
+										</label>
 									))}
-								</select>
+								</div>
+								{uploadError && (
+									<p className="mt-1 text-[12px] text-[#DC2626] dark:text-[#F87171]">
+										{uploadError}
+									</p>
+								)}
 							</div>
 						)}
 						<div>
@@ -275,7 +328,70 @@ export function KnowledgeBaseView() {
 											</div>
 										)}
 									</td>
-									<td className="px-4 py-3 font-mono text-[12px]">{doc.scope}</td>
+									<td className="px-4 py-3 text-[12px]">
+										<div className="font-mono">{doc.scope}</div>
+										{doc.scope !== "org" && editingDocId !== doc.id && (
+											<div className="mt-1 flex flex-wrap items-center gap-1">
+												{(doc.repoIds?.length ? doc.repoIds : doc.repoId ? [doc.repoId] : []).map(
+													(rid) => (
+														<span
+															key={rid}
+															className="inline-flex rounded border border-[#CBD5E1] bg-[#F8FAFC] px-1.5 py-0.5 font-mono text-[10px] text-[#334155] dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#CBD5E1]"
+														>
+															{repoNameMap.get(rid) ?? rid.slice(0, 8)}
+														</span>
+													),
+												)}
+												<button
+													type="button"
+													onClick={() => startEditRepos(doc)}
+													className="inline-flex items-center gap-0.5 text-[11px] text-[#2563EB] hover:underline"
+												>
+													<Pencil className="h-3 w-3" />
+													Edit
+												</button>
+											</div>
+										)}
+										{doc.scope !== "org" && editingDocId === doc.id && (
+											<div className="mt-1.5 space-y-1.5 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] p-2 dark:border-[#334155] dark:bg-[#0F172A]">
+												<div className="max-h-28 space-y-1 overflow-y-auto">
+													{repos.map((r) => (
+														<label
+															key={r.id}
+															className="flex cursor-pointer items-center gap-1.5 text-[11px]"
+														>
+															<input
+																type="checkbox"
+																checked={editingRepoIds.includes(r.id)}
+																onChange={() =>
+																	setEditingRepoIds((prev) => toggleRepoSelection(prev, r.id))
+																}
+																className="h-3 w-3 rounded border-[#CBD5E1] text-[#2563EB]"
+															/>
+															<span className="font-mono">{r.fullName}</span>
+														</label>
+													))}
+												</div>
+												<div className="flex items-center gap-2 pt-1">
+													<button
+														type="button"
+														disabled={savingRepos || editingRepoIds.length === 0}
+														onClick={() => void saveEditRepos(doc)}
+														className="rounded bg-[#2563EB] px-2 py-0.5 text-[11px] font-medium text-white disabled:opacity-50"
+													>
+														{savingRepos ? "Saving..." : "Save"}
+													</button>
+													<button
+														type="button"
+														onClick={() => setEditingDocId(null)}
+														className="text-[11px] text-[#64748B] hover:underline"
+													>
+														Cancel
+													</button>
+												</div>
+											</div>
+										)}
+									</td>
 									<td className="px-4 py-3 font-mono text-[12px]">{doc.category}</td>
 									<td className="px-4 py-3">
 										<span

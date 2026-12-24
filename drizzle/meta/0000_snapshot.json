@@ -1,0 +1,1113 @@
+{
+	"id": "acffb0ea-512e-40df-ac2a-96d33c1ffef6",
+	"prevId": "00000000-0000-0000-0000-000000000000",
+	"version": "7",
+	"dialect": "postgresql",
+	"tables": {
+		"public.audit_logs": {
+			"name": "audit_logs",
+			"schema": "",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "uuid",
+					"primaryKey": true,
+					"notNull": true,
+					"default": "gen_random_uuid()"
+				},
+				"actor": {
+					"name": "actor",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"action": {
+					"name": "action",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"repo_id": {
+					"name": "repo_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"pr_number": {
+					"name": "pr_number",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"details": {
+					"name": "details",
+					"type": "jsonb",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'{}'::jsonb"
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {
+				"audit_logs_created_at_idx": {
+					"name": "audit_logs_created_at_idx",
+					"columns": [
+						{
+							"expression": "created_at",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"audit_logs_action_idx": {
+					"name": "audit_logs_action_idx",
+					"columns": [
+						{
+							"expression": "action",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				}
+			},
+			"foreignKeys": {
+				"audit_logs_repo_id_repos_id_fk": {
+					"name": "audit_logs_repo_id_repos_id_fk",
+					"tableFrom": "audit_logs",
+					"tableTo": "repos",
+					"columnsFrom": ["repo_id"],
+					"columnsTo": ["id"],
+					"onDelete": "set null",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"policies": {},
+			"checkConstraints": {},
+			"isRLSEnabled": false
+		},
+		"public.kb_chunks": {
+			"name": "kb_chunks",
+			"schema": "",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "uuid",
+					"primaryKey": true,
+					"notNull": true,
+					"default": "gen_random_uuid()"
+				},
+				"doc_id": {
+					"name": "doc_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"chunk_index": {
+					"name": "chunk_index",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"heading_or_page": {
+					"name": "heading_or_page",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "''"
+				},
+				"content": {
+					"name": "content",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"embedding": {
+					"name": "embedding",
+					"type": "vector(1536)",
+					"primaryKey": false,
+					"notNull": false
+				}
+			},
+			"indexes": {
+				"kb_chunks_doc_idx": {
+					"name": "kb_chunks_doc_idx",
+					"columns": [
+						{
+							"expression": "doc_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"kb_chunks_embedding_hnsw_idx": {
+					"name": "kb_chunks_embedding_hnsw_idx",
+					"columns": [
+						{
+							"expression": "embedding",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last",
+							"opclass": "vector_cosine_ops"
+						}
+					],
+					"isUnique": false,
+					"concurrently": false,
+					"method": "hnsw",
+					"with": {}
+				}
+			},
+			"foreignKeys": {
+				"kb_chunks_doc_id_kb_documents_id_fk": {
+					"name": "kb_chunks_doc_id_kb_documents_id_fk",
+					"tableFrom": "kb_chunks",
+					"tableTo": "kb_documents",
+					"columnsFrom": ["doc_id"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"policies": {},
+			"checkConstraints": {},
+			"isRLSEnabled": false
+		},
+		"public.kb_document_repos": {
+			"name": "kb_document_repos",
+			"schema": "",
+			"columns": {
+				"doc_id": {
+					"name": "doc_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"repo_id": {
+					"name": "repo_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {
+				"kb_document_repos_doc_repo_idx": {
+					"name": "kb_document_repos_doc_repo_idx",
+					"columns": [
+						{
+							"expression": "doc_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "repo_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": true,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"kb_document_repos_repo_idx": {
+					"name": "kb_document_repos_repo_idx",
+					"columns": [
+						{
+							"expression": "repo_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				}
+			},
+			"foreignKeys": {
+				"kb_document_repos_doc_id_kb_documents_id_fk": {
+					"name": "kb_document_repos_doc_id_kb_documents_id_fk",
+					"tableFrom": "kb_document_repos",
+					"tableTo": "kb_documents",
+					"columnsFrom": ["doc_id"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				},
+				"kb_document_repos_repo_id_repos_id_fk": {
+					"name": "kb_document_repos_repo_id_repos_id_fk",
+					"tableFrom": "kb_document_repos",
+					"tableTo": "repos",
+					"columnsFrom": ["repo_id"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"policies": {},
+			"checkConstraints": {},
+			"isRLSEnabled": false
+		},
+		"public.kb_documents": {
+			"name": "kb_documents",
+			"schema": "",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "uuid",
+					"primaryKey": true,
+					"notNull": true,
+					"default": "gen_random_uuid()"
+				},
+				"scope": {
+					"name": "scope",
+					"type": "kb_scope",
+					"typeSchema": "public",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'org'"
+				},
+				"repo_id": {
+					"name": "repo_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"title": {
+					"name": "title",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"category": {
+					"name": "category",
+					"type": "kb_category",
+					"typeSchema": "public",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'policy'"
+				},
+				"status": {
+					"name": "status",
+					"type": "kb_status",
+					"typeSchema": "public",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'active'"
+				},
+				"supersedes_doc_id": {
+					"name": "supersedes_doc_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"source_filename": {
+					"name": "source_filename",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"content_hash": {
+					"name": "content_hash",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"raw_content": {
+					"name": "raw_content",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "''"
+				},
+				"effective_from": {
+					"name": "effective_from",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				},
+				"created_by": {
+					"name": "created_by",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'admin'"
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				},
+				"updated_at": {
+					"name": "updated_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"kb_documents_repo_id_repos_id_fk": {
+					"name": "kb_documents_repo_id_repos_id_fk",
+					"tableFrom": "kb_documents",
+					"tableTo": "repos",
+					"columnsFrom": ["repo_id"],
+					"columnsTo": ["id"],
+					"onDelete": "set null",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"policies": {},
+			"checkConstraints": {},
+			"isRLSEnabled": false
+		},
+		"public.notification_channels": {
+			"name": "notification_channels",
+			"schema": "",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "uuid",
+					"primaryKey": true,
+					"notNull": true,
+					"default": "gen_random_uuid()"
+				},
+				"repo_id": {
+					"name": "repo_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"platform": {
+					"name": "platform",
+					"type": "notification_platform",
+					"typeSchema": "public",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"name": {
+					"name": "name",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"config_enc": {
+					"name": "config_enc",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"events": {
+					"name": "events",
+					"type": "text[]",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "ARRAY['review.completed','blocker.detected','issue.missing']::text[]"
+				},
+				"is_active": {
+					"name": "is_active",
+					"type": "boolean",
+					"primaryKey": false,
+					"notNull": true,
+					"default": true
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				},
+				"updated_at": {
+					"name": "updated_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"notification_channels_repo_id_repos_id_fk": {
+					"name": "notification_channels_repo_id_repos_id_fk",
+					"tableFrom": "notification_channels",
+					"tableTo": "repos",
+					"columnsFrom": ["repo_id"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"policies": {},
+			"checkConstraints": {},
+			"isRLSEnabled": false
+		},
+		"public.pr_states": {
+			"name": "pr_states",
+			"schema": "",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "uuid",
+					"primaryKey": true,
+					"notNull": true,
+					"default": "gen_random_uuid()"
+				},
+				"repo_id": {
+					"name": "repo_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"pr_number": {
+					"name": "pr_number",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"title": {
+					"name": "title",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "''"
+				},
+				"author": {
+					"name": "author",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "''"
+				},
+				"pr_url": {
+					"name": "pr_url",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "''"
+				},
+				"target_branch": {
+					"name": "target_branch",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"head_sha": {
+					"name": "head_sha",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"last_reviewed_sha": {
+					"name": "last_reviewed_sha",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"linked_issues": {
+					"name": "linked_issues",
+					"type": "jsonb",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'[]'::jsonb"
+				},
+				"latest_decision": {
+					"name": "latest_decision",
+					"type": "review_decision",
+					"typeSchema": "public",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'requires_verification'"
+				},
+				"ci_state": {
+					"name": "ci_state",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"model_profile": {
+					"name": "model_profile",
+					"type": "model_profile",
+					"typeSchema": "public",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"summary_md": {
+					"name": "summary_md",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "''"
+				},
+				"github_review_id": {
+					"name": "github_review_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"updated_at": {
+					"name": "updated_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {
+				"pr_states_repo_pr_idx": {
+					"name": "pr_states_repo_pr_idx",
+					"columns": [
+						{
+							"expression": "repo_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "pr_number",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": true,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				}
+			},
+			"foreignKeys": {
+				"pr_states_repo_id_repos_id_fk": {
+					"name": "pr_states_repo_id_repos_id_fk",
+					"tableFrom": "pr_states",
+					"tableTo": "repos",
+					"columnsFrom": ["repo_id"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"policies": {},
+			"checkConstraints": {},
+			"isRLSEnabled": false
+		},
+		"public.repo_dependencies": {
+			"name": "repo_dependencies",
+			"schema": "",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "uuid",
+					"primaryKey": true,
+					"notNull": true,
+					"default": "gen_random_uuid()"
+				},
+				"source_repo_id": {
+					"name": "source_repo_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"target_repo_id": {
+					"name": "target_repo_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"relationship": {
+					"name": "relationship",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"contract_hint": {
+					"name": "contract_hint",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "''"
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {
+				"repo_deps_unique_idx": {
+					"name": "repo_deps_unique_idx",
+					"columns": [
+						{
+							"expression": "source_repo_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "target_repo_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "relationship",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": true,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				}
+			},
+			"foreignKeys": {
+				"repo_dependencies_source_repo_id_repos_id_fk": {
+					"name": "repo_dependencies_source_repo_id_repos_id_fk",
+					"tableFrom": "repo_dependencies",
+					"tableTo": "repos",
+					"columnsFrom": ["source_repo_id"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				},
+				"repo_dependencies_target_repo_id_repos_id_fk": {
+					"name": "repo_dependencies_target_repo_id_repos_id_fk",
+					"tableFrom": "repo_dependencies",
+					"tableTo": "repos",
+					"columnsFrom": ["target_repo_id"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"policies": {},
+			"checkConstraints": {},
+			"isRLSEnabled": false
+		},
+		"public.repos": {
+			"name": "repos",
+			"schema": "",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "uuid",
+					"primaryKey": true,
+					"notNull": true,
+					"default": "gen_random_uuid()"
+				},
+				"provider": {
+					"name": "provider",
+					"type": "git_provider",
+					"typeSchema": "public",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'github'"
+				},
+				"external_id": {
+					"name": "external_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "''"
+				},
+				"full_name": {
+					"name": "full_name",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"installation_id": {
+					"name": "installation_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"credentials_enc": {
+					"name": "credentials_enc",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"watched_branches": {
+					"name": "watched_branches",
+					"type": "text[]",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "ARRAY['dev']::text[]"
+				},
+				"ignored_paths": {
+					"name": "ignored_paths",
+					"type": "text[]",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "ARRAY['**/*.lock', '**/dist/**', '**/*.min.js']::text[]"
+				},
+				"policy_instructions": {
+					"name": "policy_instructions",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "''"
+				},
+				"require_linked_issue": {
+					"name": "require_linked_issue",
+					"type": "boolean",
+					"primaryKey": false,
+					"notNull": true,
+					"default": true
+				},
+				"default_model_profile": {
+					"name": "default_model_profile",
+					"type": "model_profile",
+					"typeSchema": "public",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'fast'"
+				},
+				"is_active": {
+					"name": "is_active",
+					"type": "boolean",
+					"primaryKey": false,
+					"notNull": true,
+					"default": true
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				},
+				"updated_at": {
+					"name": "updated_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {
+				"repos_provider_full_name_idx": {
+					"name": "repos_provider_full_name_idx",
+					"columns": [
+						{
+							"expression": "provider",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "full_name",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": true,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				}
+			},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"policies": {},
+			"checkConstraints": {},
+			"isRLSEnabled": false
+		},
+		"public.review_findings": {
+			"name": "review_findings",
+			"schema": "",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "uuid",
+					"primaryKey": true,
+					"notNull": true,
+					"default": "gen_random_uuid()"
+				},
+				"pr_state_id": {
+					"name": "pr_state_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"fingerprint": {
+					"name": "fingerprint",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"source": {
+					"name": "source",
+					"type": "finding_source",
+					"typeSchema": "public",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"severity": {
+					"name": "severity",
+					"type": "finding_severity",
+					"typeSchema": "public",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"status": {
+					"name": "status",
+					"type": "finding_status",
+					"typeSchema": "public",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'open'"
+				},
+				"file_path": {
+					"name": "file_path",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"line": {
+					"name": "line",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"side": {
+					"name": "side",
+					"type": "diff_side",
+					"typeSchema": "public",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "'RIGHT'"
+				},
+				"title": {
+					"name": "title",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"description": {
+					"name": "description",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "''"
+				},
+				"evidence": {
+					"name": "evidence",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "''"
+				},
+				"suggested_fix": {
+					"name": "suggested_fix",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"external_thread_id": {
+					"name": "external_thread_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				},
+				"updated_at": {
+					"name": "updated_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {
+				"review_findings_pr_state_idx": {
+					"name": "review_findings_pr_state_idx",
+					"columns": [
+						{
+							"expression": "pr_state_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"review_findings_fingerprint_idx": {
+					"name": "review_findings_fingerprint_idx",
+					"columns": [
+						{
+							"expression": "pr_state_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						},
+						{
+							"expression": "fingerprint",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				}
+			},
+			"foreignKeys": {
+				"review_findings_pr_state_id_pr_states_id_fk": {
+					"name": "review_findings_pr_state_id_pr_states_id_fk",
+					"tableFrom": "review_findings",
+					"tableTo": "pr_states",
+					"columnsFrom": ["pr_state_id"],
+					"columnsTo": ["id"],
+					"onDelete": "cascade",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"policies": {},
+			"checkConstraints": {},
+			"isRLSEnabled": false
+		}
+	},
+	"enums": {
+		"public.diff_side": {
+			"name": "diff_side",
+			"schema": "public",
+			"values": ["RIGHT", "LEFT"]
+		},
+		"public.finding_severity": {
+			"name": "finding_severity",
+			"schema": "public",
+			"values": ["blocker", "warning", "suggestion"]
+		},
+		"public.finding_source": {
+			"name": "finding_source",
+			"schema": "public",
+			"values": ["issue_ac", "kb_policy", "code_quality", "security", "cross_repo"]
+		},
+		"public.finding_status": {
+			"name": "finding_status",
+			"schema": "public",
+			"values": ["open", "resolved", "withdrawn", "overridden_by_admin"]
+		},
+		"public.git_provider": {
+			"name": "git_provider",
+			"schema": "public",
+			"values": ["github", "gitlab", "bitbucket"]
+		},
+		"public.kb_category": {
+			"name": "kb_category",
+			"schema": "public",
+			"values": ["prd", "policy", "architecture", "convention", "pricing", "admin_note"]
+		},
+		"public.kb_scope": {
+			"name": "kb_scope",
+			"schema": "public",
+			"values": ["org", "repo", "service"]
+		},
+		"public.kb_status": {
+			"name": "kb_status",
+			"schema": "public",
+			"values": ["draft", "active", "retired"]
+		},
+		"public.model_profile": {
+			"name": "model_profile",
+			"schema": "public",
+			"values": ["fast", "deep"]
+		},
+		"public.notification_platform": {
+			"name": "notification_platform",
+			"schema": "public",
+			"values": ["slack", "telegram", "google_chat"]
+		},
+		"public.review_decision": {
+			"name": "review_decision",
+			"schema": "public",
+			"values": ["approved", "changes_requested", "requires_verification", "overridden"]
+		}
+	},
+	"schemas": {},
+	"sequences": {},
+	"roles": {},
+	"policies": {},
+	"views": {},
+	"_meta": {
+		"columns": {},
+		"schemas": {},
+		"tables": {}
+	}
+}

@@ -40,6 +40,7 @@ export interface KbDocItem {
 	id: string;
 	scope: "org" | "repo" | "service";
 	repoId: string | null;
+	repoIds: string[];
 	title: string;
 	category: "prd" | "policy" | "architecture" | "convention" | "pricing" | "admin_note";
 	status: "draft" | "active" | "retired";
