@@ -140,6 +140,7 @@ export async function runBlockerEvidenceGate(params: {
 	allPrFiles?: FileDiff[];
 	context: GroundedContext;
 	llm: LlmPort;
+	onUsage?: (usage: { inputTokens: number; outputTokens: number }) => void;
 }): Promise<VerifiedFinding[]> {
 	const candidates = params.findings.filter(shouldVerifyCandidate);
 	if (candidates.length === 0) return params.findings;
@@ -193,8 +194,10 @@ export async function runBlockerEvidenceGate(params: {
 			profile: "fast",
 			systemPrompt: VERIFIER_SYSTEM_PROMPT,
 			userPrompt,
+			maxTokens: 600,
 			temperature: 0.0,
 		});
+		params.onUsage?.({ inputTokens: res.inputTokens, outputTokens: res.outputTokens });
 		const parsed = verifierOutputSchema.parse(JSON.parse(extractJsonObject(res.text)));
 		const decisionMap = new Map(parsed.decisions.map((d) => [d.fingerprint, d]));
 
@@ -215,9 +218,11 @@ export function reconcileVerdict(params: {
 	findings: VerifiedFinding[];
 	ciStatus: CiStatus;
 	hasMissingIssue?: boolean;
+	hasFailedBundles?: boolean;
 }): "approved" | "changes_requested" | "requires_verification" {
 	if (params.hasMissingIssue) return "requires_verification";
 	if (params.findings.some((f) => f.severity === "blocker")) return "changes_requested";
+	if (params.hasFailedBundles) return "requires_verification";
 	if (params.findings.some((f) => f.source === "cross_repo")) return "requires_verification";
 	if (params.ciStatus.state === "failure") return "requires_verification";
 	return "approved";

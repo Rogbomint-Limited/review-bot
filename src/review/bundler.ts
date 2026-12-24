@@ -39,7 +39,7 @@ export function bundleChangedFiles(
 	files: FileDiff[],
 	opts?: { maxTokensPerBundle?: number },
 ): ReviewBundle[] {
-	const maxTokens = opts?.maxTokensPerBundle ?? 6000;
+	const maxTokens = opts?.maxTokensPerBundle ?? 14000;
 
 	// Group files by test+source stem first, then by top-level 2-segment directory prefix
 	const stemToGroup = new Map<string, string>();
@@ -56,8 +56,7 @@ export function bundleChangedFiles(
 		groups.set(groupKey, existing);
 	}
 
-	const bundles: ReviewBundle[] = [];
-	let bundleSeq = 1;
+	const rawChunks: { label: string; files: FileDiff[]; tokens: number; isHighRisk: boolean }[] = [];
 
 	for (const [label, groupFiles] of groups.entries()) {
 		let currentFiles: FileDiff[] = [];
@@ -65,11 +64,10 @@ export function bundleChangedFiles(
 
 		const flush = () => {
 			if (currentFiles.length === 0) return;
-			bundles.push({
-				id: `bundle-${bundleSeq++}`,
+			rawChunks.push({
 				label,
 				files: currentFiles,
-				estimatedTokens: currentTokens,
+				tokens: currentTokens,
 				isHighRisk: currentFiles.some((f) => isHighRiskPath(f.path)),
 			});
 			currentFiles = [];
@@ -87,8 +85,44 @@ export function bundleChangedFiles(
 		flush();
 	}
 
+	// Pack small same-risk chunks together to minimize per-bundle LLM calls and output tokens
+	const packed: ReviewBundle[] = [];
+	let bundleSeq = 1;
+
+	for (const riskTier of [true, false]) {
+		const tierChunks = rawChunks
+			.filter((c) => c.isHighRisk === riskTier)
+			.sort((a, b) => b.tokens - a.tokens);
+
+		const bins: { labels: Set<string>; files: FileDiff[]; tokens: number }[] = [];
+		for (const chunk of tierChunks) {
+			const targetBin = bins.find((b) => b.tokens + chunk.tokens <= maxTokens);
+			if (targetBin) {
+				targetBin.labels.add(chunk.label);
+				targetBin.files.push(...chunk.files);
+				targetBin.tokens += chunk.tokens;
+			} else {
+				bins.push({
+					labels: new Set([chunk.label]),
+					files: [...chunk.files],
+					tokens: chunk.tokens,
+				});
+			}
+		}
+
+		for (const bin of bins) {
+			packed.push({
+				id: `bundle-${bundleSeq++}`,
+				label: [...bin.labels].join(", "),
+				files: bin.files,
+				estimatedTokens: bin.tokens,
+				isHighRisk: riskTier,
+			});
+		}
+	}
+
 	// Prioritize high-risk bundles first
-	return bundles.sort((a, b) => {
+	return packed.sort((a, b) => {
 		if (a.isHighRisk !== b.isHighRisk) return a.isHighRisk ? -1 : 1;
 		return b.estimatedTokens - a.estimatedTokens;
 	});

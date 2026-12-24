@@ -221,6 +221,10 @@ export async function runReviewerOnBundle(params: {
 	profileUsed: ModelProfile;
 	inputTokens: number;
 	outputTokens: number;
+	fastInputTokens: number;
+	fastOutputTokens: number;
+	deepInputTokens: number;
+	deepOutputTokens: number;
 }> {
 	const { repo, pr, bundle, context, isDelta, llm, allPrFiles, bundleIndex, totalBundles } = params;
 	const userPrompt = buildReviewerUserPrompt({
@@ -233,17 +237,41 @@ export async function runReviewerOnBundle(params: {
 		totalBundles,
 	});
 
-	let profile = chooseInitialProfile(repo, bundle);
-	let res = await llm.completeJson({
-		profile,
-		systemPrompt: REVIEWER_SYSTEM_PROMPT,
-		userPrompt,
-		temperature: 0.1,
-	});
+	let fastIn = 0;
+	let fastOut = 0;
+	let deepIn = 0;
+	let deepOut = 0;
 
-	let totalIn = res.inputTokens;
-	let totalOut = res.outputTokens;
-	let parsed = parseReviewOutput(res.text, res.model);
+	const recordUsage = (p: ModelProfile, inTok: number, outTok: number) => {
+		if (p === "deep") {
+			deepIn += inTok;
+			deepOut += outTok;
+		} else {
+			fastIn += inTok;
+			fastOut += outTok;
+		}
+	};
+
+	const invokeAndParse = async (p: ModelProfile): Promise<ReviewOutput> => {
+		for (let attempt = 0; attempt < 2; attempt++) {
+			const res = await llm.completeJson({
+				profile: p,
+				systemPrompt: REVIEWER_SYSTEM_PROMPT,
+				userPrompt,
+				temperature: 0.1,
+			});
+			recordUsage(p, res.inputTokens, res.outputTokens);
+			try {
+				return parseReviewOutput(res.text, res.model);
+			} catch (err) {
+				if (attempt === 1) throw err;
+			}
+		}
+		throw new Error("Unreachable");
+	};
+
+	let profile = chooseInitialProfile(repo, bundle);
+	let parsed = await invokeAndParse(profile);
 
 	// Auto-escalate fast -> deep if a potential blocker against issue AC or KB policy is detected
 	const shouldEscalate =
@@ -254,21 +282,17 @@ export async function runReviewerOnBundle(params: {
 
 	if (shouldEscalate) {
 		profile = "deep";
-		res = await llm.completeJson({
-			profile,
-			systemPrompt: REVIEWER_SYSTEM_PROMPT,
-			userPrompt,
-			temperature: 0.1,
-		});
-		totalIn += res.inputTokens;
-		totalOut += res.outputTokens;
-		parsed = parseReviewOutput(res.text, res.model);
+		parsed = await invokeAndParse(profile);
 	}
 
 	return {
 		output: parsed,
 		profileUsed: profile,
-		inputTokens: totalIn,
-		outputTokens: totalOut,
+		inputTokens: fastIn + deepIn,
+		outputTokens: fastOut + deepOut,
+		fastInputTokens: fastIn,
+		fastOutputTokens: fastOut,
+		deepInputTokens: deepIn,
+		deepOutputTokens: deepOut,
 	};
 }

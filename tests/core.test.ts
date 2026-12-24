@@ -16,7 +16,7 @@ import {
 } from "../src/notify/formatters.js";
 import { verifyGithubSignature } from "../src/providers/github.js";
 import { bundleChangedFiles } from "../src/review/bundler.js";
-import { buildReviewerUserPrompt } from "../src/review/reviewer.js";
+import { buildReviewerUserPrompt, runReviewerOnBundle } from "../src/review/reviewer.js";
 import { filterDiffs, filterIgnoredFiles, matchesAnyGlob } from "../src/review/rule_gate.js";
 import { formatFindingMarkdown } from "../src/review/state.js";
 import {
@@ -258,6 +258,45 @@ describe("rule_gate and bundler", () => {
 		expect(dartBundles).toHaveLength(1);
 		expect(dartBundles[0].files).toHaveLength(2);
 	});
+
+	it("packs small same-risk directory buckets into one bundle while keeping high-risk separate", () => {
+		const bundles = bundleChangedFiles([
+			{
+				path: "lib/features/a.dart",
+				status: "modified",
+				patch: "@@ -1 +1 @@\n+a",
+				additions: 1,
+				deletions: 0,
+			},
+			{
+				path: "lib/core/b.dart",
+				status: "modified",
+				patch: "@@ -1 +1 @@\n+b",
+				additions: 1,
+				deletions: 0,
+			},
+			{
+				path: "test/a_test.dart",
+				status: "added",
+				patch: "@@ -1 +1 @@\n+c",
+				additions: 1,
+				deletions: 0,
+			},
+			{
+				path: "lib/auth/token.dart",
+				status: "modified",
+				patch: "@@ -1 +1 @@\n+d",
+				additions: 1,
+				deletions: 0,
+			},
+		]);
+
+		expect(bundles).toHaveLength(2);
+		expect(bundles[0].isHighRisk).toBe(true);
+		expect(bundles[0].files.map((f) => f.path)).toEqual(["lib/auth/token.dart"]);
+		expect(bundles[1].isHighRisk).toBe(false);
+		expect(bundles[1].files).toHaveLength(3);
+	});
 });
 
 describe("verifier hunk validation & verdict reconciliation", () => {
@@ -351,6 +390,20 @@ describe("verifier hunk validation & verdict reconciliation", () => {
 			reconcileVerdict({
 				findings: [{ ...deduped[0], severity: "blocker" }],
 				ciStatus: { state: "success", checks: [] },
+			}),
+		).toBe("changes_requested");
+		expect(
+			reconcileVerdict({
+				findings: deduped,
+				ciStatus: { state: "success", checks: [] },
+				hasFailedBundles: true,
+			}),
+		).toBe("requires_verification");
+		expect(
+			reconcileVerdict({
+				findings: [{ ...deduped[0], severity: "blocker" }],
+				ciStatus: { state: "success", checks: [] },
+				hasFailedBundles: true,
 			}),
 		).toBe("changes_requested");
 	});
@@ -582,5 +635,89 @@ describe("finding markdown formatting", () => {
 		expect(md).toContain("> `src/auth.ts:42`");
 		expect(md).toContain("**Suggested fix:**\n```suggestion\nrequireAuth(req);\n```");
 		expect(md).not.toContain("<details>");
+	});
+
+	it("retries once locally on invalid reviewer JSON and splits fast/deep token usage", async () => {
+		let calls = 0;
+		const mockLlm = {
+			completeJson: async () => {
+				calls++;
+				if (calls === 1) {
+					return { text: "{truncated", model: "kimi", inputTokens: 1000, outputTokens: 200 };
+				}
+				return {
+					text: JSON.stringify({
+						verdict: "approved",
+						summary_md: "Looks good.",
+						implemented_correctly: [],
+						findings: [],
+						resolved_finding_ids: [],
+						cross_repo_notes: [],
+					}),
+					model: "kimi",
+					inputTokens: 1000,
+					outputTokens: 150,
+				};
+			},
+		};
+
+		const res = await runReviewerOnBundle({
+			repo: {
+				id: "r1",
+				provider: "github",
+				fullName: "org/app",
+				installationId: "1",
+				credentialsEnc: null,
+				watchedBranches: ["dev"],
+				ignoredPaths: [],
+				policyInstructions: "",
+				requireLinkedIssue: false,
+				defaultModelProfile: "deep",
+			},
+			pr: {
+				provider: "github",
+				repoFullName: "org/app",
+				number: 1,
+				title: "Test",
+				body: "",
+				author: "dev",
+				sourceBranch: "feat/1",
+				targetBranch: "dev",
+				baseSha: "a",
+				headSha: "b",
+				isDraft: false,
+				url: "https://github.com/org/app/pull/1",
+			},
+			bundle: {
+				id: "bundle-1",
+				label: "src",
+				files: [
+					{
+						path: "src/a.ts",
+						status: "modified",
+						patch: "@@ -1 +1 @@\n+x",
+						additions: 1,
+						deletions: 0,
+					},
+				],
+				estimatedTokens: 50,
+				isHighRisk: false,
+			},
+			context: {
+				linkedIssues: [],
+				kbChunks: [],
+				policyInstructions: "",
+				priorFindings: [],
+				crossRepoHints: [],
+				ciStatus: { state: "success", checks: [] },
+			},
+			isDelta: false,
+			llm: mockLlm,
+		});
+
+		expect(calls).toBe(2);
+		expect(res.deepInputTokens).toBe(2000);
+		expect(res.deepOutputTokens).toBe(350);
+		expect(res.fastOutputTokens).toBe(0);
 	});
 });

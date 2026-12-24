@@ -85,6 +85,7 @@ function formatSummaryMarkdown(params: {
 	nonInlineFindings: VerifiedFinding[];
 	crossRepoNotes: string[];
 	linkedIssueIds: string[];
+	failedBundles?: number;
 }): string {
 	const headingMap = {
 		approved: "✅ **PR Review Verdict: Approved**",
@@ -93,6 +94,11 @@ function formatSummaryMarkdown(params: {
 	};
 
 	const parts: string[] = [headingMap[params.verdict]];
+	if (params.failedBundles && params.failedBundles > 0) {
+		parts.push(
+			`> [!WARNING]\n> **Incomplete review:** ${params.failedBundles} bundle${params.failedBundles === 1 ? "" : "s"} failed to review due to transient errors. Manual verification is recommended.`,
+		);
+	}
 	if (params.linkedIssueIds.length > 0) {
 		parts.push(`**Linked Issues:** ${params.linkedIssueIds.join(", ")}`);
 	}
@@ -285,6 +291,12 @@ export async function processReviewPrJob(
 	const allFindings = [];
 	let modelProfileUsed: "fast" | "deep" = "fast";
 	let lastContext = null;
+	let fastInputTokens = 0;
+	let fastOutputTokens = 0;
+	let deepInputTokens = 0;
+	let deepOutputTokens = 0;
+	let failedBundles = 0;
+	let lastBundleError: unknown = null;
 
 	for (const [bundleIndex, bundle] of bundles.entries()) {
 		const context = await assembleGroundContext({
@@ -297,27 +309,45 @@ export async function processReviewPrJob(
 		});
 		lastContext = context;
 
-		const { output, profileUsed } = await runReviewerOnBundle({
-			repo,
-			pr,
-			bundle,
-			context,
-			isDelta: gate.isDelta,
-			llm,
-			allPrFiles: gate.allPrFiles,
-			bundleIndex,
-			totalBundles: bundles.length,
-		});
+		try {
+			const res = await runReviewerOnBundle({
+				repo,
+				pr,
+				bundle,
+				context,
+				isDelta: gate.isDelta,
+				llm,
+				allPrFiles: gate.allPrFiles,
+				bundleIndex,
+				totalBundles: bundles.length,
+			});
 
-		if (profileUsed === "deep") {
-			modelProfileUsed = "deep";
+			fastInputTokens += res.fastInputTokens;
+			fastOutputTokens += res.fastOutputTokens;
+			deepInputTokens += res.deepInputTokens;
+			deepOutputTokens += res.deepOutputTokens;
+
+			if (res.profileUsed === "deep") {
+				modelProfileUsed = "deep";
+			}
+
+			if (res.output.summary_md) allSummaries.push(res.output.summary_md);
+			allImplemented.push(...res.output.implemented_correctly);
+			allCrossRepoNotes.push(...res.output.cross_repo_notes);
+			res.output.resolved_finding_ids.forEach((id) => allResolvedIds.add(id));
+			allFindings.push(...res.output.findings);
+		} catch (err) {
+			failedBundles++;
+			lastBundleError = err;
+			logger.error(
+				{ repo: repo.fullName, prNumber: pr.number, bundleId: bundle.id, err },
+				"Bundle review failed; continuing with remaining bundles to avoid re-billing completed bundles",
+			);
 		}
+	}
 
-		if (output.summary_md) allSummaries.push(output.summary_md);
-		allImplemented.push(...output.implemented_correctly);
-		allCrossRepoNotes.push(...output.cross_repo_notes);
-		output.resolved_finding_ids.forEach((id) => allResolvedIds.add(id));
-		allFindings.push(...output.findings);
+	if (failedBundles === bundles.length && lastBundleError) {
+		throw lastBundleError;
 	}
 
 	const coordValidated = validateFindingCoordinates(allFindings, validLineMap);
@@ -329,12 +359,17 @@ export async function processReviewPrJob(
 				allPrFiles: gate.allPrFiles,
 				context: lastContext,
 				llm,
+				onUsage: ({ inputTokens, outputTokens }) => {
+					fastInputTokens += inputTokens;
+					fastOutputTokens += outputTokens;
+				},
 			})
 		: deduped;
 
 	const finalVerdict = reconcileVerdict({
 		findings: verifiedFindings,
 		ciStatus,
+		hasFailedBundles: failedBundles > 0,
 	});
 	const inlineFindings = verifiedFindings.filter((f) => f.inlineValid && f.file_path && f.line);
 	const nonInlineFindings = verifiedFindings.filter(
@@ -348,6 +383,7 @@ export async function processReviewPrJob(
 		nonInlineFindings,
 		crossRepoNotes: [...new Set(allCrossRepoNotes)],
 		linkedIssueIds: gate.linkedIssues.map((i) => i.id),
+		failedBundles,
 	});
 
 	const inlineComments: ReviewCommentInput[] = inlineFindings.map((f) => ({
@@ -457,6 +493,25 @@ export async function processReviewPrJob(
 	}
 
 	const blockerCount = verifiedFindings.filter((f) => f.severity === "blocker").length;
+	const tokenUsage = {
+		fastInputTokens,
+		fastOutputTokens,
+		deepInputTokens,
+		deepOutputTokens,
+		totalInputTokens: fastInputTokens + deepInputTokens,
+		totalOutputTokens: fastOutputTokens + deepOutputTokens,
+	};
+	logger.info(
+		{
+			repo: repo.fullName,
+			prNumber: pr.number,
+			bundleCount: bundles.length,
+			failedBundles,
+			verdict: finalVerdict,
+			tokenUsage,
+		},
+		"PR review completed",
+	);
 	await db.insert(auditLogs).values({
 		actor: params.triggeredBy ?? "bot",
 		action: "review.published",
@@ -466,11 +521,13 @@ export async function processReviewPrJob(
 			headSha: pr.headSha,
 			isDelta: gate.isDelta,
 			bundleCount: bundles.length,
+			failedBundles,
 			modelProfile: modelProfileUsed,
 			verdict: finalVerdict,
 			blockerCount,
 			findingCount: verifiedFindings.length,
 			reviewId,
+			tokenUsage,
 		},
 	});
 
