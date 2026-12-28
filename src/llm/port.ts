@@ -15,6 +15,7 @@ export interface LlmResponse {
 	model: string;
 	inputTokens: number;
 	outputTokens: number;
+	finishReason?: string;
 }
 
 export interface LlmPort {
@@ -89,6 +90,7 @@ export class TieredLlmAdapter implements LlmPort {
 			const data = (await response.json()) as {
 				content: { type: string; text?: string }[];
 				model: string;
+				stop_reason?: string;
 				usage?: { input_tokens?: number; output_tokens?: number };
 			};
 			const text = data.content
@@ -101,6 +103,7 @@ export class TieredLlmAdapter implements LlmPort {
 				model: data.model ?? model,
 				inputTokens: data.usage?.input_tokens ?? 0,
 				outputTokens: data.usage?.output_tokens ?? 0,
+				finishReason: data.stop_reason,
 			};
 		}
 
@@ -134,7 +137,7 @@ export class TieredLlmAdapter implements LlmPort {
 		}
 
 		const data = (await response.json()) as {
-			choices: { message?: { content?: string } }[];
+			choices: { message?: { content?: string }; finish_reason?: string }[];
 			model: string;
 			usage?: { prompt_tokens?: number; completion_tokens?: number };
 		};
@@ -144,6 +147,7 @@ export class TieredLlmAdapter implements LlmPort {
 			model: data.model ?? model,
 			inputTokens: data.usage?.prompt_tokens ?? 0,
 			outputTokens: data.usage?.completion_tokens ?? 0,
+			finishReason: data.choices[0]?.finish_reason,
 		};
 	}
 }

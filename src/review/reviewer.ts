@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getEnv } from "../config/env.js";
 import { logger } from "../config/logger.js";
 import { extractJsonObject, type LlmPort, type ModelProfile } from "../llm/port.js";
 import type { ChangeRequest, FileDiff, RepoConfig } from "../providers/types.js";
@@ -206,6 +207,10 @@ export function parseReviewOutput(rawText: string, model?: string): ReviewOutput
 	}
 }
 
+function isTruncatedFinishReason(finishReason?: string): boolean {
+	return finishReason === "length" || finishReason === "max_tokens";
+}
+
 export async function runReviewerOnBundle(params: {
 	repo: RepoConfig;
 	pr: ChangeRequest;
@@ -253,14 +258,43 @@ export async function runReviewerOnBundle(params: {
 	};
 
 	const invokeAndParse = async (p: ModelProfile): Promise<ReviewOutput> => {
+		const env = getEnv();
+		const baseMaxTokens =
+			p === "deep" ? env.LLM_DEEP_MAX_OUTPUT_TOKENS : env.LLM_FAST_MAX_OUTPUT_TOKENS;
+		let nextMaxTokens: number | undefined;
+
 		for (let attempt = 0; attempt < 2; attempt++) {
 			const res = await llm.completeJson({
 				profile: p,
 				systemPrompt: REVIEWER_SYSTEM_PROMPT,
 				userPrompt,
 				temperature: 0.1,
+				...(nextMaxTokens !== undefined ? { maxTokens: nextMaxTokens } : {}),
 			});
 			recordUsage(p, res.inputTokens, res.outputTokens);
+
+			if (isTruncatedFinishReason(res.finishReason)) {
+				const retryMaxTokens = Math.min(4096, baseMaxTokens * 2);
+				logger.warn(
+					{
+						model: res.model,
+						profile: p,
+						finishReason: res.finishReason,
+						attempt,
+						outputTokens: res.outputTokens,
+						retryMaxTokens: attempt === 0 ? retryMaxTokens : undefined,
+					},
+					"Reviewer LLM output truncated due to token limit",
+				);
+				if (attempt === 0) {
+					nextMaxTokens = retryMaxTokens;
+					continue;
+				}
+				throw new Error(
+					`Reviewer LLM output truncated (finishReason=${res.finishReason}, model=${res.model})`,
+				);
+			}
+
 			try {
 				return parseReviewOutput(res.text, res.model);
 			} catch (err) {

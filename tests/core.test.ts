@@ -722,6 +722,113 @@ describe("finding markdown formatting", () => {
 		expect(res.deepOutputTokens).toBe(350);
 		expect(res.fastOutputTokens).toBe(0);
 	});
+
+	it("retries once with higher maxTokens when finishReason is length and throws if still truncated", async () => {
+		const capturedMaxTokens: (number | undefined)[] = [];
+		const baseParams = {
+			repo: {
+				id: "r1",
+				provider: "github" as const,
+				fullName: "org/app",
+				installationId: "1",
+				credentialsEnc: null,
+				watchedBranches: ["dev"],
+				ignoredPaths: [],
+				policyInstructions: "",
+				requireLinkedIssue: false,
+				defaultModelProfile: "deep" as const,
+			},
+			pr: {
+				provider: "github" as const,
+				repoFullName: "org/app",
+				number: 49,
+				title: "Footer card",
+				body: "",
+				author: "dev",
+				sourceBranch: "feat/49",
+				targetBranch: "dev",
+				baseSha: "a",
+				headSha: "b",
+				isDraft: false,
+				url: "https://github.com/org/app/pull/49",
+			},
+			bundle: {
+				id: "bundle-1",
+				label: "src",
+				files: [
+					{ path: "src/a.ts", status: "modified" as const, patch: "@@ -1 +1 @@\n+x", additions: 1, deletions: 0 },
+				],
+				estimatedTokens: 50,
+				isHighRisk: false,
+			},
+			context: {
+				linkedIssues: [],
+				kbChunks: [],
+				policyInstructions: "",
+				priorFindings: [],
+				crossRepoHints: [],
+				ciStatus: { state: "success" as const, checks: [] },
+			},
+			isDelta: false,
+		};
+
+		let callCount = 0;
+		const recoveringLlm = {
+			completeJson: async (req: { maxTokens?: number }) => {
+				capturedMaxTokens.push(req.maxTokens);
+				callCount++;
+				if (callCount === 1) {
+					return {
+						text: JSON.stringify({
+							verdict: "approved",
+							summary_md: "The entry points are not verifiable from",
+						}),
+						model: "kimi",
+						inputTokens: 1000,
+						outputTokens: 1800,
+						finishReason: "length",
+					};
+				}
+				return {
+					text: JSON.stringify({
+						verdict: "changes_requested",
+						summary_md: "Missing entry point.",
+						implemented_correctly: [],
+						findings: [],
+						resolved_finding_ids: [],
+						cross_repo_notes: [],
+					}),
+					model: "kimi",
+					inputTokens: 1000,
+					outputTokens: 300,
+					finishReason: "stop",
+				};
+			},
+		};
+
+		const recovered = await runReviewerOnBundle({ ...baseParams, llm: recoveringLlm });
+		expect(callCount).toBe(2);
+		expect(capturedMaxTokens[0]).toBeUndefined();
+		expect(capturedMaxTokens[1]).toBe(3600);
+		expect(recovered.output.summary_md).toBe("Missing entry point.");
+
+		const alwaysTruncatedLlm = {
+			completeJson: async () => ({
+				text: JSON.stringify({
+					verdict: "approved",
+					summary_md: "Cut off mid",
+				}),
+				model: "kimi",
+				inputTokens: 1000,
+				outputTokens: 1800,
+				finishReason: "length",
+			}),
+		};
+
+		await expect(
+			runReviewerOnBundle({ ...baseParams, llm: alwaysTruncatedLlm }),
+		).rejects.toThrow(/truncated/i);
+	});
 });
 
 describe("multi-repo knowledge base sharing", () => {

@@ -117,6 +117,20 @@ export async function processHandleMentionJob(
 		temperature: 0.1,
 	});
 
+	if (res.finishReason === "length" || res.finishReason === "max_tokens") {
+		logger.warn(
+			{
+				repo: repo.fullName,
+				prNumber: data.prNumber,
+				commentId: data.commentId,
+				model: res.model,
+				finishReason: res.finishReason,
+				outputTokens: res.outputTokens,
+			},
+			"Mention LLM output truncated due to token limit",
+		);
+	}
+
 	const parsed = mentionResponseSchema.parse(JSON.parse(extractJsonObject(res.text)));
 
 	await gitProvider.replyToThread(repo, data.prNumber, data.threadId, parsed.reply_md);
