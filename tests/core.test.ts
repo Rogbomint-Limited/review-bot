@@ -1,5 +1,7 @@
 import crypto from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { db } from "../src/db/index.js";
+import { normalizeRepoIds, retrieveActiveKbChunks } from "../src/kb/retriever.js";
 import {
 	createSessionToken,
 	isEmailAllowed,
@@ -719,5 +721,183 @@ describe("finding markdown formatting", () => {
 		expect(res.deepInputTokens).toBe(2000);
 		expect(res.deepOutputTokens).toBe(350);
 		expect(res.fastOutputTokens).toBe(0);
+	});
+
+	it("retries once with higher maxTokens when finishReason is length and throws if still truncated", async () => {
+		const capturedMaxTokens: (number | undefined)[] = [];
+		const baseParams = {
+			repo: {
+				id: "r1",
+				provider: "github" as const,
+				fullName: "org/app",
+				installationId: "1",
+				credentialsEnc: null,
+				watchedBranches: ["dev"],
+				ignoredPaths: [],
+				policyInstructions: "",
+				requireLinkedIssue: false,
+				defaultModelProfile: "deep" as const,
+			},
+			pr: {
+				provider: "github" as const,
+				repoFullName: "org/app",
+				number: 49,
+				title: "Footer card",
+				body: "",
+				author: "dev",
+				sourceBranch: "feat/49",
+				targetBranch: "dev",
+				baseSha: "a",
+				headSha: "b",
+				isDraft: false,
+				url: "https://github.com/org/app/pull/49",
+			},
+			bundle: {
+				id: "bundle-1",
+				label: "src",
+				files: [
+					{ path: "src/a.ts", status: "modified" as const, patch: "@@ -1 +1 @@\n+x", additions: 1, deletions: 0 },
+				],
+				estimatedTokens: 50,
+				isHighRisk: false,
+			},
+			context: {
+				linkedIssues: [],
+				kbChunks: [],
+				policyInstructions: "",
+				priorFindings: [],
+				crossRepoHints: [],
+				ciStatus: { state: "success" as const, checks: [] },
+			},
+			isDelta: false,
+		};
+
+		let callCount = 0;
+		const recoveringLlm = {
+			completeJson: async (req: { maxTokens?: number }) => {
+				capturedMaxTokens.push(req.maxTokens);
+				callCount++;
+				if (callCount === 1) {
+					return {
+						text: JSON.stringify({
+							verdict: "approved",
+							summary_md: "The entry points are not verifiable from",
+						}),
+						model: "kimi",
+						inputTokens: 1000,
+						outputTokens: 1800,
+						finishReason: "length",
+					};
+				}
+				return {
+					text: JSON.stringify({
+						verdict: "changes_requested",
+						summary_md: "Missing entry point.",
+						implemented_correctly: [],
+						findings: [],
+						resolved_finding_ids: [],
+						cross_repo_notes: [],
+					}),
+					model: "kimi",
+					inputTokens: 1000,
+					outputTokens: 300,
+					finishReason: "stop",
+				};
+			},
+		};
+
+		const recovered = await runReviewerOnBundle({ ...baseParams, llm: recoveringLlm });
+		expect(callCount).toBe(2);
+		expect(capturedMaxTokens[0]).toBeUndefined();
+		expect(capturedMaxTokens[1]).toBe(3600);
+		expect(recovered.output.summary_md).toBe("Missing entry point.");
+
+		const alwaysTruncatedLlm = {
+			completeJson: async () => ({
+				text: JSON.stringify({
+					verdict: "approved",
+					summary_md: "Cut off mid",
+				}),
+				model: "kimi",
+				inputTokens: 1000,
+				outputTokens: 1800,
+				finishReason: "length",
+			}),
+		};
+
+		await expect(
+			runReviewerOnBundle({ ...baseParams, llm: alwaysTruncatedLlm }),
+		).rejects.toThrow(/truncated/i);
+	});
+});
+
+describe("multi-repo knowledge base sharing", () => {
+	it("normalizes and deduplicates legacy repoId with repoIds", () => {
+		expect(normalizeRepoIds("repo-a", ["repo-b", "repo-a", " ", "repo-c"])).toEqual([
+			"repo-b",
+			"repo-a",
+			"repo-c",
+		]);
+		expect(normalizeRepoIds(null, [])).toEqual([]);
+		expect(normalizeRepoIds("repo-only", undefined)).toEqual(["repo-only"]);
+	});
+
+	it("scopes KB retrieval queries across org, legacy repo_id, and kb_document_repos", async () => {
+		const capturedQueries: string[] = [];
+		const executeSpy = vi.spyOn(db, "execute").mockImplementation(async (query: any) => {
+			const chunks: string[] = [];
+			const collect = (node: any) => {
+				if (!node) return;
+				if (typeof node === "string") {
+					chunks.push(node);
+					return;
+				}
+				if (Array.isArray(node.value)) {
+					chunks.push(...node.value.map(String));
+				}
+				if (Array.isArray(node.queryChunks)) {
+					for (const q of node.queryChunks) collect(q);
+				}
+			};
+			collect(query);
+			capturedQueries.push(chunks.join(" "));
+
+			if (capturedQueries.length === 1) {
+				return { rows: [{ "?column?": 1 }] } as any;
+			}
+			return {
+				rows: [
+					{
+						chunk_id: "c1",
+						doc_id: "d1",
+						title: "Shared Auth Spec",
+						category: "architecture",
+						scope: "service",
+						heading_or_page: "Tokens",
+						content: "Verify JWT signature",
+						score: 1.0,
+					},
+				],
+			} as any;
+		});
+
+		try {
+			const results = await retrieveActiveKbChunks({
+				queryText: "auth token",
+				repoId: "11111111-1111-1111-1111-111111111111",
+				limit: 5,
+			});
+
+			expect(results).toHaveLength(1);
+			expect(results[0].title).toBe("Shared Auth Spec");
+			expect(capturedQueries.length).toBeGreaterThanOrEqual(2);
+			for (const q of capturedQueries) {
+				expect(q).toContain("kb_document_repos");
+				expect(q).toContain("d.scope = 'org'");
+				expect(q).toContain("d.repo_id =");
+			}
+		} finally {
+			executeSpy.mockRestore();
+		}
 	});
 });

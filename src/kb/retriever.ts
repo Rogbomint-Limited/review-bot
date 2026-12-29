@@ -76,6 +76,21 @@ export async function ingestKbDocument(docId: string): Promise<{ chunkCount: num
 	return { chunkCount: chunks.length };
 }
 
+export function normalizeRepoIds(
+	legacyRepoId?: string | null,
+	repoIds?: string[] | null,
+): string[] {
+	const seen = new Set<string>();
+	const result: string[] = [];
+	for (const id of [...(repoIds ?? []), legacyRepoId ?? ""]) {
+		const trimmed = id.trim();
+		if (!trimmed || seen.has(trimmed)) continue;
+		seen.add(trimmed);
+		result.push(trimmed);
+	}
+	return result;
+}
+
 export async function retrieveActiveKbChunks(params: {
 	queryText: string;
 	repoId: string;
@@ -90,7 +105,14 @@ export async function retrieveActiveKbChunks(params: {
     FROM kb_chunks c
     INNER JOIN kb_documents d ON d.id = c.doc_id
     WHERE d.status = 'active'
-      AND (d.scope = 'org' OR d.repo_id = ${params.repoId}::uuid)
+      AND (
+        d.scope = 'org'
+        OR d.repo_id = ${params.repoId}::uuid
+        OR EXISTS (
+          SELECT 1 FROM kb_document_repos kdr
+          WHERE kdr.doc_id = d.id AND kdr.repo_id = ${params.repoId}::uuid
+        )
+      )
     LIMIT 1
   `);
 	if (existsRes.rows.length === 0) {
@@ -113,7 +135,13 @@ export async function retrieveActiveKbChunks(params: {
             c.content,
             (1 - (c.embedding <=> ${vecLiteral}::vector))
               + CASE
-                  WHEN d.scope IN ('service', 'repo') AND d.repo_id = ${params.repoId}::uuid THEN 0.15
+                  WHEN d.scope IN ('service', 'repo') AND (
+                    d.repo_id = ${params.repoId}::uuid
+                    OR EXISTS (
+                      SELECT 1 FROM kb_document_repos kdr
+                      WHERE kdr.doc_id = d.id AND kdr.repo_id = ${params.repoId}::uuid
+                    )
+                  ) THEN 0.15
                   WHEN d.scope = 'org' THEN 0.0
                   ELSE -1.0
                 END AS score
@@ -121,7 +149,14 @@ export async function retrieveActiveKbChunks(params: {
           INNER JOIN kb_documents d ON d.id = c.doc_id
           WHERE d.status = 'active'
             AND c.embedding IS NOT NULL
-            AND (d.scope = 'org' OR d.repo_id = ${params.repoId}::uuid)
+            AND (
+              d.scope = 'org'
+              OR d.repo_id = ${params.repoId}::uuid
+              OR EXISTS (
+                SELECT 1 FROM kb_document_repos kdr
+                WHERE kdr.doc_id = d.id AND kdr.repo_id = ${params.repoId}::uuid
+              )
+            )
           ORDER BY score DESC
           LIMIT ${limit}
         `);
@@ -152,11 +187,25 @@ export async function retrieveActiveKbChunks(params: {
       d.scope,
       c.heading_or_page,
       c.content,
-      CASE WHEN d.repo_id = ${params.repoId}::uuid THEN 1.0 ELSE 0.5 END AS score
+      CASE
+        WHEN d.repo_id = ${params.repoId}::uuid
+          OR EXISTS (
+            SELECT 1 FROM kb_document_repos kdr
+            WHERE kdr.doc_id = d.id AND kdr.repo_id = ${params.repoId}::uuid
+          ) THEN 1.0
+        ELSE 0.5
+      END AS score
     FROM kb_chunks c
     INNER JOIN kb_documents d ON d.id = c.doc_id
     WHERE d.status = 'active'
-      AND (d.scope = 'org' OR d.repo_id = ${params.repoId}::uuid)
+      AND (
+        d.scope = 'org'
+        OR d.repo_id = ${params.repoId}::uuid
+        OR EXISTS (
+          SELECT 1 FROM kb_document_repos kdr
+          WHERE kdr.doc_id = d.id AND kdr.repo_id = ${params.repoId}::uuid
+        )
+      )
     ORDER BY score DESC, d.updated_at DESC, c.chunk_index ASC
     LIMIT ${limit}
   `);
