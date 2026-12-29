@@ -32,6 +32,9 @@ export async function registerReviewRoutes(instance: FastifyInstance): Promise<v
 			prNumber: string;
 		};
 		const num = Number(prNumber);
+		if (!Number.isInteger(num) || num <= 0) {
+			return reply.code(400).send({ error: "Invalid PR number" });
+		}
 		const body = overrideSchema.parse(request.body);
 		const result = await overridePrReview({
 			repoId,
