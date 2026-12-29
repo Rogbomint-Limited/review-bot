@@ -3,8 +3,11 @@ import type {
 	FileDiff,
 	GitProvider,
 	RepoConfig,
-} from "../integrations/git/types.js";
-import type { IssueProvider, LinkedIssue } from "../integrations/issues/types.js";
+} from "../../../integrations/git/types.js";
+import type { IssueProvider, LinkedIssue } from "../../../integrations/issues/types.js";
+import type { RuleGateResult } from "../types/review.types.js";
+
+export type { RuleGateResult };
 
 export function globToRegex(glob: string): RegExp {
 	const escaped = glob
@@ -53,27 +56,6 @@ export function filterDiffs(files: FileDiff[], ignoredPaths: string[]): FileDiff
 		return true;
 	});
 }
-
-export type RuleGateResult =
-	| {
-			proceed: false;
-			reason: "branch_unmatched" | "draft_pr" | "no_reviewable_files";
-	  }
-	| {
-			proceed: false;
-			reason: "missing_linked_issue";
-			isDelta: boolean;
-			files: FileDiff[];
-			linkedIssues: LinkedIssue[];
-	  }
-	| {
-			proceed: true;
-			isDelta: boolean;
-			baseRef: string;
-			files: FileDiff[];
-			allPrFiles: FileDiff[];
-			linkedIssues: LinkedIssue[];
-	  };
 
 export async function runRuleGate(params: {
 	repo: RepoConfig;

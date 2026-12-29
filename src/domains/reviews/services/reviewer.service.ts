@@ -1,37 +1,19 @@
-import { z } from "zod";
-import { getEnv } from "../config/env.js";
-import type { ChangeRequest, FileDiff, RepoConfig } from "../integrations/git/types.js";
-import { extractJsonObject } from "../integrations/llm/json.js";
-import type { LlmPort, ModelProfile } from "../integrations/llm/types.js";
-import { logger } from "../lib/logger.js";
-import type { ReviewBundle } from "./bundler.js";
-import type { GroundedContext } from "./grounder.js";
+import { getEnv } from "../../../config/env.js";
+import type { ChangeRequest, FileDiff, RepoConfig } from "../../../integrations/git/types.js";
+import { extractJsonObject } from "../../../integrations/llm/json.js";
+import type { LlmPort, ModelProfile } from "../../../integrations/llm/types.js";
+import { logger } from "../../../lib/logger.js";
+import type { GroundedContext, ReviewBundle } from "../types/review.types.js";
+import {
+	findingSchema,
+	reviewOutputSchema,
+	type ReviewFindingDraft,
+	type ReviewOutput,
+} from "../validators/review.validator.js";
 import { REVIEWER_SYSTEM_PROMPT } from "./prompts.js";
 
-export const findingSchema = z.object({
-	fingerprint: z.string().min(1),
-	source: z.enum(["issue_ac", "kb_policy", "code_quality", "security", "cross_repo"]),
-	severity: z.enum(["blocker", "warning", "suggestion"]),
-	file_path: z.string().nullable().default(null),
-	line: z.number().int().positive().nullable().default(null),
-	side: z.enum(["RIGHT", "LEFT"]).default("RIGHT"),
-	title: z.string().min(1),
-	description: z.string().default(""),
-	evidence: z.string().default(""),
-	suggested_fix: z.string().nullable().optional(),
-});
-
-export const reviewOutputSchema = z.object({
-	verdict: z.enum(["approved", "changes_requested", "requires_verification"]),
-	summary_md: z.string(),
-	implemented_correctly: z.array(z.string()).default([]),
-	findings: z.array(findingSchema).default([]),
-	resolved_finding_ids: z.array(z.string()).default([]),
-	cross_repo_notes: z.array(z.string()).default([]),
-});
-
-export type ReviewFindingDraft = z.infer<typeof findingSchema>;
-export type ReviewOutput = z.infer<typeof reviewOutputSchema>;
+export { findingSchema, reviewOutputSchema };
+export type { ReviewFindingDraft, ReviewOutput };
 
 export function chooseInitialProfile(
 	repo: RepoConfig,
