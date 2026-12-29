@@ -1,9 +1,9 @@
 import { eq } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { repoDependencies, repos, type ReviewFindingRow } from "../db/schema.js";
-import type { LinkedIssue } from "../issues/types.js";
+import type { CiStatus, GitProvider, RepoConfig } from "../integrations/git/types.js";
+import type { LinkedIssue } from "../integrations/issues/types.js";
 import { retrieveActiveKbChunks, type RetrievedKbChunk } from "../kb/retriever.js";
-import type { CiStatus, GitProvider, RepoConfig } from "../providers/types.js";
 import type { ReviewBundle } from "./bundler.js";
 
 export interface CrossRepoHint {

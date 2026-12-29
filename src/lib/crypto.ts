@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { getEnv } from "./env.js";
+import { getEnv } from "../config/env.js";
 
 const ALGORITHM = "aes-256-gcm";
 const IV_LENGTH = 12;

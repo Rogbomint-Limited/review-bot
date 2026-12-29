@@ -1,9 +1,9 @@
 import { createAppAuth } from "@octokit/auth-app";
 import { Octokit } from "@octokit/rest";
-import { decryptSecret } from "../config/crypto.js";
-import { getEnv } from "../config/env.js";
-import { logger } from "../config/logger.js";
-import type { RepoConfig } from "../providers/types.js";
+import { getEnv } from "../../config/env.js";
+import { decryptSecret } from "../../lib/crypto.js";
+import { logger } from "../../lib/logger.js";
+import type { RepoConfig } from "../git/types.js";
 import type { IssueProvider, IssueRef, LinkedIssue } from "./types.js";
 
 export function extractGithubIssueRefs(text: string, defaultRepoFullName: string): IssueRef[] {

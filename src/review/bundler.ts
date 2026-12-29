@@ -1,5 +1,5 @@
 import path from "node:path";
-import type { FileDiff } from "../providers/types.js";
+import type { FileDiff } from "../integrations/git/types.js";
 
 export interface ReviewBundle {
 	id: string;

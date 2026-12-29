@@ -1,8 +1,8 @@
 import crypto from "node:crypto";
 import { createAppAuth } from "@octokit/auth-app";
 import { Octokit } from "@octokit/rest";
-import { decryptSecret, safeEqual } from "../config/crypto.js";
-import { getEnv } from "../config/env.js";
+import { getEnv } from "../../config/env.js";
+import { decryptSecret, safeEqual } from "../../lib/crypto.js";
 import type {
 	ChangeRequest,
 	CiStatus,

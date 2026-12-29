@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { TieredLlmAdapter } from "../src/llm/port.js";
-import type { ChangeRequest, FileDiff, RepoConfig } from "../src/providers/types.js";
+import type { ChangeRequest, FileDiff, RepoConfig } from "../src/integrations/git/types.js";
+import { TieredLlmAdapter } from "../src/integrations/llm/tiered-llm.adapter.js";
 import { bundleChangedFiles } from "../src/review/bundler.js";
 import { runReviewerOnBundle } from "../src/review/reviewer.js";
 import { buildValidLineMap, validateFindingCoordinates } from "../src/review/verifier.js";

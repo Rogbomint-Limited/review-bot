@@ -1,4 +1,4 @@
-import type { RepoConfig } from "../providers/types.js";
+import type { RepoConfig } from "../git/types.js";
 
 export interface IssueRef {
 	repoFullName: string;
