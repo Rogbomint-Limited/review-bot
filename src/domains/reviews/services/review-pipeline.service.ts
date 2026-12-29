@@ -1,141 +1,32 @@
 import { eq, inArray } from "drizzle-orm";
-import { db } from "../db/index.js";
-import { auditLogs, prStates, repos, reviewFindings } from "../db/schema.js";
-import { GitHubAppAdapter } from "../integrations/git/github.adapter.js";
-import type { GitProvider, RepoConfig, ReviewCommentInput } from "../integrations/git/types.js";
-import { GitHubIssuesAdapter } from "../integrations/issues/github.adapter.js";
-import type { IssueProvider } from "../integrations/issues/types.js";
-import { TieredLlmAdapter } from "../integrations/llm/tiered-llm.adapter.js";
-import type { LlmPort } from "../integrations/llm/types.js";
-import { logger } from "../lib/logger.js";
-import { enqueueNotificationsForEvent } from "../domains/notifications/index.js";
-import { bundleChangedFiles } from "./bundler.js";
-import { assembleGroundContext } from "./grounder.js";
-import { runReviewerOnBundle } from "./reviewer.js";
-import { runRuleGate } from "./rule_gate.js";
+import { db } from "../../../db/index.js";
+import { GitHubAppAdapter } from "../../../integrations/git/github.adapter.js";
+import type {
+	GitProvider,
+	RepoConfig,
+	ReviewCommentInput,
+} from "../../../integrations/git/types.js";
+import { GitHubIssuesAdapter } from "../../../integrations/issues/github.adapter.js";
+import type { IssueProvider } from "../../../integrations/issues/types.js";
+import { TieredLlmAdapter } from "../../../integrations/llm/tiered-llm.adapter.js";
+import type { LlmPort } from "../../../integrations/llm/types.js";
+import { logger } from "../../../lib/logger.js";
+import { recordAuditEvent } from "../../audit/index.js";
+import { enqueueNotificationsForEvent } from "../../notifications/index.js";
+import { getRepoById } from "../../repos/index.js";
+import { prStates, reviewFindings } from "../schema.js";
+import { bundleChangedFiles } from "./bundler.service.js";
+import { formatFindingMarkdown, formatSummaryMarkdown } from "./formatter.js";
+import { assembleGroundContext } from "./grounder.service.js";
+import { runReviewerOnBundle } from "./reviewer.service.js";
+import { runRuleGate } from "./rule-gate.service.js";
 import {
 	buildValidLineMap,
 	deduplicateFindings,
 	reconcileVerdict,
 	runBlockerEvidenceGate,
 	validateFindingCoordinates,
-	type VerifiedFinding,
-} from "./verifier.js";
-
-const ALERT_TYPE_BY_SEVERITY: Record<VerifiedFinding["severity"], string> = {
-	blocker: "CAUTION",
-	warning: "WARNING",
-	suggestion: "TIP",
-};
-
-const SOURCE_LABEL_MAP: Record<VerifiedFinding["source"], string> = {
-	issue_ac: "Acceptance Criteria",
-	kb_policy: "Policy",
-	code_quality: "Code Quality",
-	security: "Security",
-	cross_repo: "Cross-Repo",
-};
-
-function quoteLines(text: string): string {
-	return text
-		.split(/\r?\n/)
-		.map((line) => (line.length > 0 ? `> ${line}` : ">"))
-		.join("\n");
-}
-
-export function formatFindingMarkdown(f: VerifiedFinding): string {
-	const alertType = ALERT_TYPE_BY_SEVERITY[f.severity] ?? "NOTE";
-	const sourceLabel = SOURCE_LABEL_MAP[f.source] ?? f.source;
-	const location = f.file_path ? `\`${f.file_path}${f.line ? `:${f.line}` : ""}\`` : null;
-
-	const headerLines = [`> [!${alertType}]`, `> **${f.title}** · \`${sourceLabel}\``];
-	if (location) {
-		headerLines.push(`> ${location}`);
-	}
-
-	const description = f.description.trim();
-	if (description) {
-		headerLines.push(">", quoteLines(description));
-	}
-
-	const sections: string[] = [headerLines.join("\n")];
-
-	const suggestedFix = f.suggested_fix?.trim();
-	if (suggestedFix) {
-		if (suggestedFix.startsWith("```suggestion")) {
-			sections.push(`**Suggested fix:**\n${suggestedFix}`);
-		} else {
-			sections.push(`**Suggested fix:** ${suggestedFix}`);
-		}
-	}
-
-	const evidence = f.evidence.trim();
-	if (evidence) {
-		sections.push(
-			`<details>\n<summary><sub>Evidence</sub></summary>\n\n<sub>${evidence}</sub>\n\n</details>`,
-		);
-	}
-
-	return sections.join("\n\n");
-}
-
-function formatSummaryMarkdown(params: {
-	verdict: "approved" | "changes_requested" | "requires_verification";
-	summaries: string[];
-	implemented: string[];
-	nonInlineFindings: VerifiedFinding[];
-	crossRepoNotes: string[];
-	linkedIssueIds: string[];
-	failedBundles?: number;
-}): string {
-	const headingMap = {
-		approved: "✅ **PR Review Verdict: Approved**",
-		changes_requested: "🛑 **PR Review Verdict: Changes Requested**",
-		requires_verification: "⚠️ **PR Review Verdict: Requires Verification**",
-	};
-
-	const parts: string[] = [headingMap[params.verdict]];
-	if (params.failedBundles && params.failedBundles > 0) {
-		parts.push(
-			`> [!WARNING]\n> **Incomplete review:** ${params.failedBundles} bundle${params.failedBundles === 1 ? "" : "s"} failed to review due to transient errors. Manual verification is recommended.`,
-		);
-	}
-	if (params.linkedIssueIds.length > 0) {
-		parts.push(`**Linked Issues:** ${params.linkedIssueIds.join(", ")}`);
-	}
-	const uniqueSummaries = [...new Set(params.summaries.map((s) => s.trim()).filter(Boolean))];
-	if (uniqueSummaries.length === 1) {
-		parts.push(uniqueSummaries[0]);
-	} else if (uniqueSummaries.length > 1) {
-		parts.push(
-			`Reviewed **${uniqueSummaries.length} bundles** across this PR.\n\n<details>\n<summary>Per-bundle summary notes (${uniqueSummaries.length})</summary>\n\n${uniqueSummaries.map((s, idx) => `**Bundle ${idx + 1}:** ${s}`).join("\n\n")}\n\n</details>`,
-		);
-	}
-	if (params.implemented.length > 0) {
-		const uniqueImplemented = [...new Set(params.implemented.map((i) => i.trim()).filter(Boolean))];
-		const maxVisible = 5;
-		if (uniqueImplemented.length <= maxVisible) {
-			parts.push(`### Implemented Correctly\n${uniqueImplemented.map((i) => `- ${i}`).join("\n")}`);
-		} else {
-			const top = uniqueImplemented.slice(0, maxVisible);
-			const remaining = uniqueImplemented.length - maxVisible;
-			parts.push(
-				`### Implemented Correctly\n${top.map((i) => `- ${i}`).join("\n")}\n\n*(+${remaining} more verified items omitted)*`,
-			);
-		}
-	}
-	if (params.nonInlineFindings.length > 0) {
-		parts.push(
-			`### Findings\n\n${params.nonInlineFindings.map((f) => formatFindingMarkdown(f)).join("\n\n")}`,
-		);
-	}
-	if (params.crossRepoNotes.length > 0) {
-		parts.push(`### Cross-Repo Notes\n${params.crossRepoNotes.map((n) => `- ${n}`).join("\n")}`);
-	}
-
-	parts.push("---\n*Reviewed by PR Review Bot — human reviewers retain final merge authority.*");
-	return parts.join("\n\n");
-}
+} from "./verifier.service.js";
 
 export async function processReviewPrJob(
 	params: {
@@ -154,7 +45,7 @@ export async function processReviewPrJob(
 	const issueProvider = deps?.issueProvider ?? new GitHubIssuesAdapter();
 	const llm = deps?.llm ?? new TieredLlmAdapter();
 
-	const [repoRow] = await db.select().from(repos).where(eq(repos.id, params.repoId)).limit(1);
+	const repoRow = await getRepoById(params.repoId);
 	if (!repoRow || !repoRow.isActive) {
 		logger.info({ repoId: params.repoId }, "Repo missing or inactive; skipping review");
 		return;
@@ -243,7 +134,7 @@ export async function processReviewPrJob(
 					},
 				});
 
-			await db.insert(auditLogs).values({
+			await recordAuditEvent({
 				actor: "bot",
 				action: "review.missing_issue",
 				repoId: repo.id,
@@ -267,7 +158,7 @@ export async function processReviewPrJob(
 			return;
 		}
 
-		await db.insert(auditLogs).values({
+		await recordAuditEvent({
 			actor: "bot",
 			action: "review.skipped",
 			repoId: repo.id,
@@ -513,7 +404,7 @@ export async function processReviewPrJob(
 		},
 		"PR review completed",
 	);
-	await db.insert(auditLogs).values({
+	await recordAuditEvent({
 		actor: params.triggeredBy ?? "bot",
 		action: "review.published",
 		repoId: repo.id,

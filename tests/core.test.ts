@@ -20,18 +20,21 @@ import {
 	formatSlackPayload,
 	formatTelegramMessage,
 } from "../src/domains/notifications/index.js";
-import { bundleChangedFiles } from "../src/review/bundler.js";
-import { buildReviewerUserPrompt, runReviewerOnBundle } from "../src/review/reviewer.js";
-import { filterDiffs, filterIgnoredFiles, matchesAnyGlob } from "../src/review/rule_gate.js";
-import { formatFindingMarkdown } from "../src/review/state.js";
 import {
+	buildReviewerUserPrompt,
 	buildValidLineMap,
+	bundleChangedFiles,
 	deduplicateFindings,
+	filterDiffs,
+	filterIgnoredFiles,
+	formatFindingMarkdown,
+	matchesAnyGlob,
 	parseValidHunkLines,
 	reconcileVerdict,
 	runBlockerEvidenceGate,
+	runReviewerOnBundle,
 	validateFindingCoordinates,
-} from "../src/review/verifier.js";
+} from "../src/domains/reviews/index.js";
 
 describe("crypto helpers", () => {
 	it("round-trips AES-256-GCM encryption", () => {

@@ -1,13 +1,8 @@
 import path from "node:path";
-import type { FileDiff } from "../integrations/git/types.js";
+import type { FileDiff } from "../../../integrations/git/types.js";
+import type { ReviewBundle } from "../types/review.types.js";
 
-export interface ReviewBundle {
-	id: string;
-	label: string;
-	files: FileDiff[];
-	estimatedTokens: number;
-	isHighRisk: boolean;
-}
+export type { ReviewBundle };
 
 const HIGH_RISK_RE =
 	/(?:^|\/)(auth|payment|payments|billing|entitlement|migration|migrations|policy|gateway|security|crypto|webhook)/i;

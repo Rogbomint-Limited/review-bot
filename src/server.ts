@@ -6,13 +6,17 @@ import fastifyMultipart from "@fastify/multipart";
 import fastifyStatic from "@fastify/static";
 import Fastify from "fastify";
 import { ZodError } from "zod";
-import { registerAuthRoutes } from "./domains/auth/index.js";
-import { registerAdminRoutes } from "./admin/routes.js";
 import { getEnv } from "./config/env.js";
-import { logger } from "./lib/logger.js";
 import { closeDb } from "./db/index.js";
-import { closeQueues } from "./queue/queues.js";
+import { registerAuditRoutes } from "./domains/audit/index.js";
+import { registerAuthRoutes, requireAdminAuth } from "./domains/auth/index.js";
+import { registerKbRoutes } from "./domains/knowledge-base/index.js";
+import { registerNotificationRoutes } from "./domains/notifications/index.js";
+import { registerRepoRoutes } from "./domains/repos/index.js";
+import { registerReviewRoutes } from "./domains/reviews/index.js";
 import { registerWebhookRoutes } from "./domains/webhooks/index.js";
+import { logger } from "./lib/logger.js";
+import { closeQueues } from "./queue/queues.js";
 
 export async function buildApp() {
 	const env = getEnv();
@@ -48,7 +52,14 @@ export async function buildApp() {
 
 	await registerWebhookRoutes(app);
 	await registerAuthRoutes(app);
-	await registerAdminRoutes(app);
+	await app.register(async function adminApiPlugin(instance) {
+		instance.addHook("preHandler", requireAdminAuth);
+		await registerRepoRoutes(instance);
+		await registerNotificationRoutes(instance);
+		await registerAuditRoutes(instance);
+		await registerKbRoutes(instance);
+		await registerReviewRoutes(instance);
+	});
 
 	// Serve built React Admin UI from web/dist if present
 	const webDistDir = path.resolve(process.cwd(), "web/dist");

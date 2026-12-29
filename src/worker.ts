@@ -12,8 +12,7 @@ import {
 	type ReviewPrJobData,
 	type SendWebhookJobData,
 } from "./queue/queues.js";
-import { processHandleMentionJob } from "./review/mention.js";
-import { processReviewPrJob } from "./review/state.js";
+import { processHandleMentionJob, processReviewPrJob } from "./domains/reviews/index.js";
 
 async function startWorkers() {
 	const workers = [

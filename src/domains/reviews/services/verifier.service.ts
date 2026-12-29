@@ -1,15 +1,15 @@
-import { z } from "zod";
-import type { CiStatus, FileDiff } from "../integrations/git/types.js";
-import { extractJsonObject } from "../integrations/llm/json.js";
-import type { LlmPort } from "../integrations/llm/types.js";
-import type { GroundedContext } from "./grounder.js";
+import type { CiStatus, FileDiff } from "../../../integrations/git/types.js";
+import { extractJsonObject } from "../../../integrations/llm/json.js";
+import type { LlmPort } from "../../../integrations/llm/types.js";
+import type { GroundedContext, ReviewVerdict, ValidHunkLines } from "../types/review.types.js";
+import {
+	verifierOutputSchema,
+	type ReviewFindingDraft,
+	type VerifiedFinding,
+} from "../validators/review.validator.js";
 import { VERIFIER_SYSTEM_PROMPT } from "./prompts.js";
-import type { ReviewFindingDraft } from "./reviewer.js";
 
-export interface ValidHunkLines {
-	right: Set<number>;
-	left: Set<number>;
-}
+export type { ValidHunkLines, VerifiedFinding };
 
 /**
  * Parses unified diff hunks into valid RIGHT (new file) and LEFT (old file) line numbers.
@@ -52,10 +52,6 @@ export function buildValidLineMap(files: FileDiff[]): Map<string, ValidHunkLines
 		map.set(file.path, parseValidHunkLines(file.patch));
 	}
 	return map;
-}
-
-export interface VerifiedFinding extends ReviewFindingDraft {
-	inlineValid: boolean;
 }
 
 /**
@@ -118,17 +114,6 @@ export function deduplicateFindings(
 	}
 	return result;
 }
-
-const verifierOutputSchema = z.object({
-	decisions: z.array(
-		z.object({
-			fingerprint: z.string(),
-			action: z.enum(["keep", "downgrade", "drop"]),
-			new_severity: z.enum(["blocker", "warning", "suggestion"]),
-			reason: z.string(),
-		}),
-	),
-});
 
 function shouldVerifyCandidate(f: VerifiedFinding): boolean {
 	if (f.severity === "blocker") return true;

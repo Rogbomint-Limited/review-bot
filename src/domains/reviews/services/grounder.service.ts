@@ -1,34 +1,13 @@
 import { eq } from "drizzle-orm";
-import { db } from "../db/index.js";
-import { repoDependencies, repos, type ReviewFindingRow } from "../db/schema.js";
-import type { CiStatus, GitProvider, RepoConfig } from "../integrations/git/types.js";
-import type { LinkedIssue } from "../integrations/issues/types.js";
-import { retrieveActiveKbChunks, type RetrievedKbChunk } from "../domains/knowledge-base/index.js";
-import type { ReviewBundle } from "./bundler.js";
+import { db } from "../../../db/index.js";
+import type { CiStatus, GitProvider, RepoConfig } from "../../../integrations/git/types.js";
+import type { LinkedIssue } from "../../../integrations/issues/types.js";
+import { retrieveActiveKbChunks } from "../../knowledge-base/index.js";
+import { repoDependencies, repos } from "../../repos/index.js";
+import type { ReviewFindingRow } from "../schema.js";
+import type { CrossRepoHint, GroundedContext, ReviewBundle } from "../types/review.types.js";
 
-export interface CrossRepoHint {
-	targetRepoFullName: string;
-	relationship: string;
-	contractHint: string;
-	snippet: string | null;
-}
-
-export interface GroundedContext {
-	linkedIssues: LinkedIssue[];
-	kbChunks: RetrievedKbChunk[];
-	policyInstructions: string;
-	priorFindings: {
-		id: string;
-		fingerprint: string;
-		status: string;
-		severity: string;
-		filePath: string | null;
-		line: number | null;
-		title: string;
-	}[];
-	crossRepoHints: CrossRepoHint[];
-	ciStatus: CiStatus;
-}
+export type { CrossRepoHint, GroundedContext };
 
 export async function assembleGroundContext(params: {
 	repo: RepoConfig;

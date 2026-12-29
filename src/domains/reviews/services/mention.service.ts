@@ -1,30 +1,19 @@
 import { and, eq } from "drizzle-orm";
-import { z } from "zod";
-import { db } from "../db/index.js";
-import { auditLogs, prStates, repos, reviewFindings } from "../db/schema.js";
-import { GitHubAppAdapter } from "../integrations/git/github.adapter.js";
-import type { GitProvider, RepoConfig } from "../integrations/git/types.js";
-import { extractJsonObject } from "../integrations/llm/json.js";
-import { TieredLlmAdapter } from "../integrations/llm/tiered-llm.adapter.js";
-import type { LlmPort } from "../integrations/llm/types.js";
-import { retrieveActiveKbChunks } from "../domains/knowledge-base/index.js";
-import { logger } from "../lib/logger.js";
-import { enqueueNotificationsForEvent } from "../domains/notifications/index.js";
-import type { HandleMentionJobData } from "../queue/queues.js";
+import { db } from "../../../db/index.js";
+import { GitHubAppAdapter } from "../../../integrations/git/github.adapter.js";
+import type { GitProvider, RepoConfig } from "../../../integrations/git/types.js";
+import { extractJsonObject } from "../../../integrations/llm/json.js";
+import { TieredLlmAdapter } from "../../../integrations/llm/tiered-llm.adapter.js";
+import type { LlmPort } from "../../../integrations/llm/types.js";
+import { logger } from "../../../lib/logger.js";
+import type { HandleMentionJobData } from "../../../queue/queues.js";
+import { recordAuditEvent } from "../../audit/index.js";
+import { retrieveActiveKbChunks } from "../../knowledge-base/index.js";
+import { enqueueNotificationsForEvent } from "../../notifications/index.js";
+import { getRepoById } from "../../repos/index.js";
+import { prStates, reviewFindings } from "../schema.js";
+import { mentionResponseSchema } from "../validators/review.validator.js";
 import { MENTION_SYSTEM_PROMPT } from "./prompts.js";
-
-const mentionResponseSchema = z.object({
-	reply_md: z.string().min(1),
-	status_updates: z
-		.array(
-			z.object({
-				finding_id: z.string(),
-				new_status: z.enum(["resolved", "withdrawn", "open"]),
-				reason: z.string(),
-			}),
-		)
-		.default([]),
-});
 
 export async function processHandleMentionJob(
 	data: HandleMentionJobData,
@@ -33,7 +22,7 @@ export async function processHandleMentionJob(
 	const gitProvider = deps?.gitProvider ?? new GitHubAppAdapter();
 	const llm = deps?.llm ?? new TieredLlmAdapter();
 
-	const [repoRow] = await db.select().from(repos).where(eq(repos.id, data.repoId)).limit(1);
+	const repoRow = await getRepoById(data.repoId);
 	if (!repoRow || !repoRow.isActive) return;
 
 	const repo: RepoConfig = {
@@ -166,7 +155,7 @@ export async function processHandleMentionJob(
 		"Mention reply published",
 	);
 
-	await db.insert(auditLogs).values({
+	await recordAuditEvent({
 		actor: data.commentAuthor,
 		action: "mention.replied",
 		repoId: repo.id,
