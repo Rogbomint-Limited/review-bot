@@ -9,15 +9,16 @@ import { claimDeliveryId, getQueues } from "../../../queue/queues.js";
 import { recordAuditEvent } from "../../audit/index.js";
 import { getRepoByFullName } from "../../repos/index.js";
 import type { InboundWebhookResult } from "../types/webhook.types.js";
+import { githubWebhookPayloadSchema } from "../validators/webhook.validator.js";
 
 const githubProvider = new GitHubAppAdapter();
 
 export async function handleGithubWebhook(params: {
 	headers: Record<string, string | string[] | undefined>;
 	rawBody: Buffer;
-	payload: Record<string, any>;
+	payload: unknown;
 }): Promise<InboundWebhookResult> {
-	const { headers, rawBody, payload } = params;
+	const { headers, rawBody } = params;
 	const deliveryId = String(headers["x-github-delivery"] ?? "");
 	const event = String(headers["x-github-event"] ?? "");
 
@@ -25,6 +26,8 @@ export async function handleGithubWebhook(params: {
 		logger.warn({ deliveryId, event }, "Invalid GitHub webhook signature");
 		return { statusCode: 401, body: { error: "Invalid webhook signature" } };
 	}
+
+	const payload = githubWebhookPayloadSchema.parse(params.payload ?? {}) as Record<string, any>;
 
 	if (deliveryId) {
 		const isFirst = await claimDeliveryId(deliveryId);
