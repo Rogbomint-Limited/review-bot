@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { extractJsonObject, type LlmPort } from "../llm/port.js";
-import type { CiStatus, FileDiff } from "../providers/types.js";
+import type { CiStatus, FileDiff } from "../integrations/git/types.js";
+import { extractJsonObject } from "../integrations/llm/json.js";
+import type { LlmPort } from "../integrations/llm/types.js";
 import type { GroundedContext } from "./grounder.js";
 import { VERIFIER_SYSTEM_PROMPT } from "./prompts.js";
 import type { ReviewFindingDraft } from "./reviewer.js";

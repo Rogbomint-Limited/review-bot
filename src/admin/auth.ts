@@ -1,9 +1,9 @@
 import crypto from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import * as oidc from "openid-client";
-import { decryptSecret, encryptSecret, safeEqual } from "../config/crypto.js";
+import { decryptSecret, encryptSecret, safeEqual } from "../lib/crypto.js";
 import { getEnv, hasGithubOAuthConfig, hasOidcConfig } from "../config/env.js";
-import { logger } from "../config/logger.js";
+import { logger } from "../lib/logger.js";
 
 export interface AdminUser {
 	id: string;

@@ -1,7 +1,7 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { encryptSecret, hashContent } from "../config/crypto.js";
+import { encryptSecret, hashContent } from "../lib/crypto.js";
 import { db } from "../db/index.js";
 import {
 	auditLogs,

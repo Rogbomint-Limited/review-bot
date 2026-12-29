@@ -1,11 +1,11 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { getEnv } from "../config/env.js";
-import { logger } from "../config/logger.js";
 import { db } from "../db/index.js";
 import { auditLogs, prStates, repos } from "../db/schema.js";
-import { extractGithubIssueRefs } from "../issues/github.js";
-import { GitHubAppAdapter } from "../providers/github.js";
+import { GitHubAppAdapter } from "../integrations/git/github.adapter.js";
+import { extractGithubIssueRefs } from "../integrations/issues/github.adapter.js";
+import { logger } from "../lib/logger.js";
 import { claimDeliveryId, getQueues } from "../queue/queues.js";
 
 declare module "fastify" {

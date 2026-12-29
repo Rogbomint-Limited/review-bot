@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { getEnv } from "../config/env.js";
-import { logger } from "../config/logger.js";
+import { logger } from "../lib/logger.js";
 import { db } from "../db/index.js";
 import { auditLogs, kbChunks, kbDocuments } from "../db/schema.js";
 import { chunkSections } from "./chunker.js";

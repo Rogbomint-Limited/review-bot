@@ -1,40 +1,5 @@
-import { getEnv } from "../config/env.js";
-
-export type ModelProfile = "fast" | "deep";
-
-export interface LlmRequest {
-	profile: ModelProfile;
-	systemPrompt: string;
-	userPrompt: string;
-	maxTokens?: number;
-	temperature?: number;
-}
-
-export interface LlmResponse {
-	text: string;
-	model: string;
-	inputTokens: number;
-	outputTokens: number;
-	finishReason?: string;
-}
-
-export interface LlmPort {
-	completeJson(req: LlmRequest): Promise<LlmResponse>;
-}
-
-export function extractJsonObject(raw: string): string {
-	const trimmed = raw.trim();
-	const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
-	if (fenced) {
-		return fenced[1].trim();
-	}
-	const firstBrace = trimmed.indexOf("{");
-	const lastBrace = trimmed.lastIndexOf("}");
-	if (firstBrace !== -1 && lastBrace > firstBrace) {
-		return trimmed.slice(firstBrace, lastBrace + 1);
-	}
-	return trimmed;
-}
+import { getEnv } from "../../config/env.js";
+import type { LlmPort, LlmRequest, LlmResponse } from "./types.js";
 
 export class TieredLlmAdapter implements LlmPort {
 	private readonly fetchImpl: typeof fetch;

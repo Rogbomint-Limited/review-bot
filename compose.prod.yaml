@@ -40,7 +40,7 @@ services:
     container_name: pr-review-bot-worker
     restart: unless-stopped
     env_file: .env
-    command: ["node", "dist/worker/index.js"]
+    command: ["node", "dist/worker.js"]
     deploy:
       resources:
         limits:

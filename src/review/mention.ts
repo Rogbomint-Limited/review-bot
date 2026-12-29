@@ -1,13 +1,15 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { logger } from "../config/logger.js";
 import { db } from "../db/index.js";
 import { auditLogs, prStates, repos, reviewFindings } from "../db/schema.js";
+import { GitHubAppAdapter } from "../integrations/git/github.adapter.js";
+import type { GitProvider, RepoConfig } from "../integrations/git/types.js";
+import { extractJsonObject } from "../integrations/llm/json.js";
+import { TieredLlmAdapter } from "../integrations/llm/tiered-llm.adapter.js";
+import type { LlmPort } from "../integrations/llm/types.js";
 import { retrieveActiveKbChunks } from "../kb/retriever.js";
-import { extractJsonObject, TieredLlmAdapter, type LlmPort } from "../llm/port.js";
+import { logger } from "../lib/logger.js";
 import { enqueueNotificationsForEvent } from "../notify/sender.js";
-import { GitHubAppAdapter } from "../providers/github.js";
-import type { GitProvider, RepoConfig } from "../providers/types.js";
 import type { HandleMentionJobData } from "../queue/queues.js";
 import { MENTION_SYSTEM_PROMPT } from "./prompts.js";
 

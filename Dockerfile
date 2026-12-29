@@ -22,6 +22,7 @@ RUN pnpm install --prod --frozen-lockfile || pnpm install --prod
 
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/web/dist ./web/dist
+COPY drizzle ./drizzle
 COPY drizzle.config.ts ./
 
 EXPOSE 3000

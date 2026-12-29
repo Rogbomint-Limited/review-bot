@@ -9,7 +9,7 @@ import { ZodError } from "zod";
 import { registerAuthRoutes } from "./admin/auth.js";
 import { registerAdminRoutes } from "./admin/routes.js";
 import { getEnv } from "./config/env.js";
-import { logger } from "./config/logger.js";
+import { logger } from "./lib/logger.js";
 import { closeDb } from "./db/index.js";
 import { closeQueues } from "./queue/queues.js";
 import { registerWebhookRoutes } from "./webhooks/github.js";

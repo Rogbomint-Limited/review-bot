@@ -1,8 +1,8 @@
 import { Worker } from "bullmq";
-import { logger } from "../config/logger.js";
-import { closeDb } from "../db/index.js";
-import { ingestKbDocument } from "../kb/retriever.js";
-import { sendWebhookToChannel } from "../notify/sender.js";
+import { closeDb } from "./db/index.js";
+import { ingestKbDocument } from "./kb/retriever.js";
+import { logger } from "./lib/logger.js";
+import { sendWebhookToChannel } from "./notify/sender.js";
 import {
 	closeQueues,
 	createBullConnection,
@@ -11,9 +11,9 @@ import {
 	type IngestKbJobData,
 	type ReviewPrJobData,
 	type SendWebhookJobData,
-} from "../queue/queues.js";
-import { processHandleMentionJob } from "../review/mention.js";
-import { processReviewPrJob } from "../review/state.js";
+} from "./queue/queues.js";
+import { processHandleMentionJob } from "./review/mention.js";
+import { processReviewPrJob } from "./review/state.js";
 
 async function startWorkers() {
 	const workers = [

@@ -8,15 +8,15 @@ import {
 	isGithubUserAllowed,
 	verifySessionToken,
 } from "../src/admin/auth.js";
-import { decryptSecret, encryptSecret, hashContent } from "../src/config/crypto.js";
-import { extractGithubIssueRefs, parseIssueSections } from "../src/issues/github.js";
+import { verifyGithubSignature } from "../src/integrations/git/github.adapter.js";
+import { extractGithubIssueRefs, parseIssueSections } from "../src/integrations/issues/github.adapter.js";
+import { decryptSecret, encryptSecret, hashContent } from "../src/lib/crypto.js";
 import {
 	escapeHtml,
 	formatGoogleChatPayload,
 	formatSlackPayload,
 	formatTelegramMessage,
 } from "../src/notify/formatters.js";
-import { verifyGithubSignature } from "../src/providers/github.js";
 import { bundleChangedFiles } from "../src/review/bundler.js";
 import { buildReviewerUserPrompt, runReviewerOnBundle } from "../src/review/reviewer.js";
 import { filterDiffs, filterIgnoredFiles, matchesAnyGlob } from "../src/review/rule_gate.js";

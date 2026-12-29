@@ -1,6 +1,6 @@
 import { and, eq, isNull, or } from "drizzle-orm";
-import { decryptSecret } from "../config/crypto.js";
-import { logger } from "../config/logger.js";
+import { decryptSecret } from "../lib/crypto.js";
+import { logger } from "../lib/logger.js";
 import { db } from "../db/index.js";
 import { auditLogs, notificationChannels } from "../db/schema.js";
 import { getQueues, type CanonicalNotificationEvent } from "../queue/queues.js";

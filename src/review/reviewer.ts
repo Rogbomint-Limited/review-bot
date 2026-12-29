@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { getEnv } from "../config/env.js";
-import { logger } from "../config/logger.js";
-import { extractJsonObject, type LlmPort, type ModelProfile } from "../llm/port.js";
-import type { ChangeRequest, FileDiff, RepoConfig } from "../providers/types.js";
+import type { ChangeRequest, FileDiff, RepoConfig } from "../integrations/git/types.js";
+import { extractJsonObject } from "../integrations/llm/json.js";
+import type { LlmPort, ModelProfile } from "../integrations/llm/types.js";
+import { logger } from "../lib/logger.js";
 import type { ReviewBundle } from "./bundler.js";
 import type { GroundedContext } from "./grounder.js";
 import { REVIEWER_SYSTEM_PROMPT } from "./prompts.js";
