@@ -8,7 +8,7 @@ import type { IssueProvider } from "../integrations/issues/types.js";
 import { TieredLlmAdapter } from "../integrations/llm/tiered-llm.adapter.js";
 import type { LlmPort } from "../integrations/llm/types.js";
 import { logger } from "../lib/logger.js";
-import { enqueueNotificationsForEvent } from "../notify/sender.js";
+import { enqueueNotificationsForEvent } from "../domains/notifications/index.js";
 import { bundleChangedFiles } from "./bundler.js";
 import { assembleGroundContext } from "./grounder.js";
 import { runReviewerOnBundle } from "./reviewer.js";

@@ -1,6 +1,4 @@
-import { sql } from "drizzle-orm";
 import {
-	boolean,
 	index,
 	integer,
 	jsonb,
@@ -12,9 +10,23 @@ import {
 	uuid,
 	vector,
 } from "drizzle-orm/pg-core";
+import { modelProfileEnum, repos } from "../domains/repos/schema.js";
 
-export const gitProviderEnum = pgEnum("git_provider", ["github", "gitlab", "bitbucket"]);
-export const modelProfileEnum = pgEnum("model_profile", ["fast", "deep"]);
+export {
+	gitProviderEnum,
+	modelProfileEnum,
+	repoDependencies,
+	repos,
+	type RepoDependencyRow,
+	type RepoRow,
+} from "../domains/repos/schema.js";
+export {
+	notificationChannels,
+	notificationPlatformEnum,
+	type NotificationChannelRow,
+} from "../domains/notifications/schema.js";
+export { auditLogs, type AuditLogRow } from "../domains/audit/schema.js";
+
 export const kbScopeEnum = pgEnum("kb_scope", ["org", "repo", "service"]);
 export const kbCategoryEnum = pgEnum("kb_category", [
 	"prd",
@@ -46,11 +58,6 @@ export const findingStatusEnum = pgEnum("finding_status", [
 	"overridden_by_admin",
 ]);
 export const diffSideEnum = pgEnum("diff_side", ["RIGHT", "LEFT"]);
-export const notificationPlatformEnum = pgEnum("notification_platform", [
-	"slack",
-	"telegram",
-	"google_chat",
-]);
 
 export interface StoredLinkedIssue {
 	id: string;
@@ -61,56 +68,6 @@ export interface StoredLinkedIssue {
 	acceptance_criteria: string[];
 	scope_exclusions: string[];
 }
-
-export const repos = pgTable(
-	"repos",
-	{
-		id: uuid("id").defaultRandom().primaryKey(),
-		provider: gitProviderEnum("provider").notNull().default("github"),
-		externalId: text("external_id").notNull().default(""),
-		fullName: text("full_name").notNull(),
-		installationId: text("installation_id"),
-		credentialsEnc: text("credentials_enc"),
-		watchedBranches: text("watched_branches")
-			.array()
-			.notNull()
-			.default(sql`ARRAY['dev']::text[]`),
-		ignoredPaths: text("ignored_paths")
-			.array()
-			.notNull()
-			.default(sql`ARRAY['**/*.lock', '**/dist/**', '**/*.min.js']::text[]`),
-		policyInstructions: text("policy_instructions").notNull().default(""),
-		requireLinkedIssue: boolean("require_linked_issue").notNull().default(true),
-		defaultModelProfile: modelProfileEnum("default_model_profile").notNull().default("fast"),
-		isActive: boolean("is_active").notNull().default(true),
-		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-		updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-	},
-	(table) => [uniqueIndex("repos_provider_full_name_idx").on(table.provider, table.fullName)],
-);
-
-export const repoDependencies = pgTable(
-	"repo_dependencies",
-	{
-		id: uuid("id").defaultRandom().primaryKey(),
-		sourceRepoId: uuid("source_repo_id")
-			.notNull()
-			.references(() => repos.id, { onDelete: "cascade" }),
-		targetRepoId: uuid("target_repo_id")
-			.notNull()
-			.references(() => repos.id, { onDelete: "cascade" }),
-		relationship: text("relationship").notNull(),
-		contractHint: text("contract_hint").notNull().default(""),
-		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-	},
-	(table) => [
-		uniqueIndex("repo_deps_unique_idx").on(
-			table.sourceRepoId,
-			table.targetRepoId,
-			table.relationship,
-		),
-	],
-);
 
 export const kbDocuments = pgTable("kb_documents", {
 	id: uuid("id").defaultRandom().primaryKey(),
@@ -220,46 +177,8 @@ export const reviewFindings = pgTable(
 	],
 );
 
-export const notificationChannels = pgTable("notification_channels", {
-	id: uuid("id").defaultRandom().primaryKey(),
-	repoId: uuid("repo_id").references(() => repos.id, { onDelete: "cascade" }),
-	platform: notificationPlatformEnum("platform").notNull(),
-	name: text("name").notNull(),
-	configEnc: text("config_enc").notNull(),
-	events: text("events")
-		.array()
-		.notNull()
-		.default(sql`ARRAY['review.completed','blocker.detected','issue.missing']::text[]`),
-	isActive: boolean("is_active").notNull().default(true),
-	createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-	updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-});
-
-export const auditLogs = pgTable(
-	"audit_logs",
-	{
-		id: uuid("id").defaultRandom().primaryKey(),
-		actor: text("actor").notNull(),
-		action: text("action").notNull(),
-		repoId: uuid("repo_id").references(() => repos.id, {
-			onDelete: "set null",
-		}),
-		prNumber: integer("pr_number"),
-		details: jsonb("details").$type<Record<string, unknown>>().notNull().default({}),
-		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-	},
-	(table) => [
-		index("audit_logs_created_at_idx").on(table.createdAt),
-		index("audit_logs_action_idx").on(table.action),
-	],
-);
-
-export type RepoRow = typeof repos.$inferSelect;
-export type RepoDependencyRow = typeof repoDependencies.$inferSelect;
 export type KbDocumentRow = typeof kbDocuments.$inferSelect;
 export type KbDocumentRepoRow = typeof kbDocumentRepos.$inferSelect;
 export type KbChunkRow = typeof kbChunks.$inferSelect;
 export type PrStateRow = typeof prStates.$inferSelect;
 export type ReviewFindingRow = typeof reviewFindings.$inferSelect;
-export type NotificationChannelRow = typeof notificationChannels.$inferSelect;
-export type AuditLogRow = typeof auditLogs.$inferSelect;

@@ -1,17 +1,79 @@
-import { and, eq, isNull, or } from "drizzle-orm";
-import { decryptSecret } from "../lib/crypto.js";
-import { logger } from "../lib/logger.js";
-import { db } from "../db/index.js";
-import { auditLogs, notificationChannels } from "../db/schema.js";
-import { getQueues, type CanonicalNotificationEvent } from "../queue/queues.js";
-import {
-	formatGoogleChatPayload,
-	formatSlackPayload,
-	formatTelegramMessage,
-	type GoogleChatWebhookConfig,
-	type SlackWebhookConfig,
-	type TelegramWebhookConfig,
-} from "./formatters.js";
+import { and, desc, eq, isNull, or } from "drizzle-orm";
+import { db } from "../../../db/index.js";
+import { decryptSecret, encryptSecret } from "../../../lib/crypto.js";
+import { logger } from "../../../lib/logger.js";
+import { getQueues } from "../../../queue/queues.js";
+import { recordAuditEvent } from "../../audit/index.js";
+import { notificationChannels, type NotificationChannelRow } from "../schema.js";
+import type {
+	CanonicalNotificationEvent,
+	GoogleChatWebhookConfig,
+	SlackWebhookConfig,
+	TelegramWebhookConfig,
+} from "../types/notification.types.js";
+import type {
+	CreateWebhookInput,
+	PatchWebhookInput,
+} from "../validators/notification.validator.js";
+import { formatGoogleChatPayload, formatSlackPayload, formatTelegramMessage } from "./formatters.js";
+
+export async function listWebhookChannels(): Promise<NotificationChannelRow[]> {
+	return db.select().from(notificationChannels).orderBy(desc(notificationChannels.createdAt));
+}
+
+export async function createWebhookChannel(
+	input: CreateWebhookInput,
+	actor: string,
+): Promise<NotificationChannelRow> {
+	const [created] = await db
+		.insert(notificationChannels)
+		.values({
+			repoId: input.repoId ?? null,
+			platform: input.platform,
+			name: input.name,
+			configEnc: encryptSecret(JSON.stringify(input.config)),
+			events: input.events,
+			isActive: input.isActive,
+		})
+		.returning();
+
+	await recordAuditEvent({
+		actor,
+		action: "webhook.channel_created",
+		repoId: created.repoId,
+		details: {
+			channelId: created.id,
+			platform: created.platform,
+			name: created.name,
+		},
+	});
+
+	return created;
+}
+
+export async function updateWebhookChannel(
+	id: string,
+	input: PatchWebhookInput,
+): Promise<NotificationChannelRow | null> {
+	const update: Record<string, unknown> = { updatedAt: new Date() };
+	if (input.name !== undefined) update.name = input.name;
+	if (input.events !== undefined) update.events = input.events;
+	if (input.isActive !== undefined) update.isActive = input.isActive;
+	if (input.repoId !== undefined) update.repoId = input.repoId;
+	if (input.config !== undefined) update.configEnc = encryptSecret(JSON.stringify(input.config));
+
+	const [updated] = await db
+		.update(notificationChannels)
+		.set(update)
+		.where(eq(notificationChannels.id, id))
+		.returning();
+
+	return updated ?? null;
+}
+
+export async function deleteWebhookChannel(id: string): Promise<void> {
+	await db.delete(notificationChannels).where(eq(notificationChannels.id, id));
+}
 
 export async function enqueueNotificationsForEvent(
 	repoId: string | null,
@@ -100,7 +162,7 @@ export async function sendWebhookToChannel(
 		const errText = await response.text().catch(() => "");
 		const msg = `Webhook delivery failed (${channel.platform} HTTP ${response.status}): ${errText.slice(0, 300)}`;
 		logger.warn({ channelId, platform: channel.platform, status: response.status }, msg);
-		await db.insert(auditLogs).values({
+		await recordAuditEvent({
 			actor: "bot",
 			action: "webhook.delivery_failed",
 			repoId: channel.repoId,

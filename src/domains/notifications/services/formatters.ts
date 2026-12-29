@@ -1,20 +1,4 @@
-import type { CanonicalNotificationEvent } from "../queue/queues.js";
-
-export type NotificationPlatform = "slack" | "telegram" | "google_chat";
-
-export interface SlackWebhookConfig {
-	webhook_url: string;
-}
-
-export interface TelegramWebhookConfig {
-	bot_token: string;
-	chat_id: string | number;
-	thread_id?: number;
-}
-
-export interface GoogleChatWebhookConfig {
-	webhook_url: string;
-}
+import type { CanonicalNotificationEvent } from "../types/notification.types.js";
 
 export function escapeHtml(input: string): string {
 	return input

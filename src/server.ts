@@ -6,7 +6,7 @@ import fastifyMultipart from "@fastify/multipart";
 import fastifyStatic from "@fastify/static";
 import Fastify from "fastify";
 import { ZodError } from "zod";
-import { registerAuthRoutes } from "./admin/auth.js";
+import { registerAuthRoutes } from "./domains/auth/index.js";
 import { registerAdminRoutes } from "./admin/routes.js";
 import { getEnv } from "./config/env.js";
 import { logger } from "./lib/logger.js";

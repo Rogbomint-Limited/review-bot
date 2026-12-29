@@ -2,7 +2,7 @@ import { Worker } from "bullmq";
 import { closeDb } from "./db/index.js";
 import { ingestKbDocument } from "./kb/retriever.js";
 import { logger } from "./lib/logger.js";
-import { sendWebhookToChannel } from "./notify/sender.js";
+import { sendWebhookToChannel } from "./domains/notifications/index.js";
 import {
 	closeQueues,
 	createBullConnection,
