@@ -1,6 +1,6 @@
 import { Worker } from "bullmq";
 import { closeDb } from "./db/index.js";
-import { ingestKbDocument } from "./kb/retriever.js";
+import { ingestKbDocument } from "./domains/knowledge-base/index.js";
 import { logger } from "./lib/logger.js";
 import { sendWebhookToChannel } from "./domains/notifications/index.js";
 import {

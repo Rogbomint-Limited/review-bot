@@ -1,10 +1,6 @@
 import path from "node:path";
 import mammoth from "mammoth";
-
-export interface ParsedSection {
-	headingOrPage: string;
-	content: string;
-}
+import type { ParsedSection } from "../types/kb.types.js";
 
 export async function parseDocumentBuffer(
 	buffer: Buffer,

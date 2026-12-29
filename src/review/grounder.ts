@@ -3,7 +3,7 @@ import { db } from "../db/index.js";
 import { repoDependencies, repos, type ReviewFindingRow } from "../db/schema.js";
 import type { CiStatus, GitProvider, RepoConfig } from "../integrations/git/types.js";
 import type { LinkedIssue } from "../integrations/issues/types.js";
-import { retrieveActiveKbChunks, type RetrievedKbChunk } from "../kb/retriever.js";
+import { retrieveActiveKbChunks, type RetrievedKbChunk } from "../domains/knowledge-base/index.js";
 import type { ReviewBundle } from "./bundler.js";
 
 export interface CrossRepoHint {

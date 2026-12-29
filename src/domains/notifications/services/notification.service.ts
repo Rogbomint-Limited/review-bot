@@ -15,7 +15,11 @@ import type {
 	CreateWebhookInput,
 	PatchWebhookInput,
 } from "../validators/notification.validator.js";
-import { formatGoogleChatPayload, formatSlackPayload, formatTelegramMessage } from "./formatters.js";
+import {
+	formatGoogleChatPayload,
+	formatSlackPayload,
+	formatTelegramMessage,
+} from "./formatters.js";
 
 export async function listWebhookChannels(): Promise<NotificationChannelRow[]> {
 	return db.select().from(notificationChannels).orderBy(desc(notificationChannels.createdAt));
