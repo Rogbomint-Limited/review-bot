@@ -78,7 +78,8 @@ export async function updateRepo(
 	if (input.ignoredPaths !== undefined) update.ignoredPaths = input.ignoredPaths;
 	if (input.policyInstructions !== undefined) update.policyInstructions = input.policyInstructions;
 	if (input.requireLinkedIssue !== undefined) update.requireLinkedIssue = input.requireLinkedIssue;
-	if (input.defaultModelProfile !== undefined) update.defaultModelProfile = input.defaultModelProfile;
+	if (input.defaultModelProfile !== undefined)
+		update.defaultModelProfile = input.defaultModelProfile;
 	if (input.isActive !== undefined) update.isActive = input.isActive;
 
 	const [updated] = await db.update(repos).set(update).where(eq(repos.id, id)).returning();

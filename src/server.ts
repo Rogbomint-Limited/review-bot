@@ -12,7 +12,7 @@ import { getEnv } from "./config/env.js";
 import { logger } from "./lib/logger.js";
 import { closeDb } from "./db/index.js";
 import { closeQueues } from "./queue/queues.js";
-import { registerWebhookRoutes } from "./webhooks/github.js";
+import { registerWebhookRoutes } from "./domains/webhooks/index.js";
 
 export async function buildApp() {
 	const env = getEnv();

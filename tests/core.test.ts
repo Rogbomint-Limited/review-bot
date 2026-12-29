@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { db } from "../src/db/index.js";
-import { normalizeRepoIds, retrieveActiveKbChunks } from "../src/kb/retriever.js";
+import { normalizeRepoIds, retrieveActiveKbChunks } from "../src/domains/knowledge-base/index.js";
 import {
 	createSessionToken,
 	isEmailAllowed,
@@ -9,7 +9,10 @@ import {
 	verifySessionToken,
 } from "../src/domains/auth/index.js";
 import { verifyGithubSignature } from "../src/integrations/git/github.adapter.js";
-import { extractGithubIssueRefs, parseIssueSections } from "../src/integrations/issues/github.adapter.js";
+import {
+	extractGithubIssueRefs,
+	parseIssueSections,
+} from "../src/integrations/issues/github.adapter.js";
 import { decryptSecret, encryptSecret, hashContent } from "../src/lib/crypto.js";
 import {
 	escapeHtml,
@@ -756,7 +759,13 @@ describe("finding markdown formatting", () => {
 				id: "bundle-1",
 				label: "src",
 				files: [
-					{ path: "src/a.ts", status: "modified" as const, patch: "@@ -1 +1 @@\n+x", additions: 1, deletions: 0 },
+					{
+						path: "src/a.ts",
+						status: "modified" as const,
+						patch: "@@ -1 +1 @@\n+x",
+						additions: 1,
+						deletions: 0,
+					},
 				],
 				estimatedTokens: 50,
 				isHighRisk: false,
@@ -825,9 +834,9 @@ describe("finding markdown formatting", () => {
 			}),
 		};
 
-		await expect(
-			runReviewerOnBundle({ ...baseParams, llm: alwaysTruncatedLlm }),
-		).rejects.toThrow(/truncated/i);
+		await expect(runReviewerOnBundle({ ...baseParams, llm: alwaysTruncatedLlm })).rejects.toThrow(
+			/truncated/i,
+		);
 	});
 });
 

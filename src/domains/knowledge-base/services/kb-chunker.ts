@@ -1,10 +1,4 @@
-import type { ParsedSection } from "./parser.js";
-
-export interface TextChunk {
-	chunkIndex: number;
-	headingOrPage: string;
-	content: string;
-}
+import type { ParsedSection, TextChunk } from "../types/kb.types.js";
 
 export function chunkSections(
 	sections: ParsedSection[],

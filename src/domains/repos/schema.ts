@@ -1,13 +1,5 @@
 import { sql } from "drizzle-orm";
-import {
-	boolean,
-	pgEnum,
-	pgTable,
-	text,
-	timestamp,
-	uniqueIndex,
-	uuid,
-} from "drizzle-orm/pg-core";
+import { boolean, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 export const gitProviderEnum = pgEnum("git_provider", ["github", "gitlab", "bitbucket"]);
 export const modelProfileEnum = pgEnum("model_profile", ["fast", "deep"]);

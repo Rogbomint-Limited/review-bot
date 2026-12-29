@@ -1,4 +1,9 @@
-import type { ChangeRequest, FileDiff, GitProvider, RepoConfig } from "../integrations/git/types.js";
+import type {
+	ChangeRequest,
+	FileDiff,
+	GitProvider,
+	RepoConfig,
+} from "../integrations/git/types.js";
 import type { IssueProvider, LinkedIssue } from "../integrations/issues/types.js";
 
 export function globToRegex(glob: string): RegExp {

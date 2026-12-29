@@ -7,7 +7,7 @@ import type { GitProvider, RepoConfig } from "../integrations/git/types.js";
 import { extractJsonObject } from "../integrations/llm/json.js";
 import { TieredLlmAdapter } from "../integrations/llm/tiered-llm.adapter.js";
 import type { LlmPort } from "../integrations/llm/types.js";
-import { retrieveActiveKbChunks } from "../kb/retriever.js";
+import { retrieveActiveKbChunks } from "../domains/knowledge-base/index.js";
 import { logger } from "../lib/logger.js";
 import { enqueueNotificationsForEvent } from "../domains/notifications/index.js";
 import type { HandleMentionJobData } from "../queue/queues.js";

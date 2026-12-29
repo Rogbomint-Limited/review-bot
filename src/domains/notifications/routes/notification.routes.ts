@@ -7,10 +7,7 @@ import {
 	sendWebhookToChannel,
 	updateWebhookChannel,
 } from "../services/notification.service.js";
-import {
-	createWebhookSchema,
-	patchWebhookSchema,
-} from "../validators/notification.validator.js";
+import { createWebhookSchema, patchWebhookSchema } from "../validators/notification.validator.js";
 
 export async function registerNotificationRoutes(instance: FastifyInstance): Promise<void> {
 	instance.get("/admin/api/webhooks", async () => {
