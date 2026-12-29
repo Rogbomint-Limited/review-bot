@@ -9,7 +9,7 @@ import { TieredLlmAdapter } from "../integrations/llm/tiered-llm.adapter.js";
 import type { LlmPort } from "../integrations/llm/types.js";
 import { retrieveActiveKbChunks } from "../kb/retriever.js";
 import { logger } from "../lib/logger.js";
-import { enqueueNotificationsForEvent } from "../notify/sender.js";
+import { enqueueNotificationsForEvent } from "../domains/notifications/index.js";
 import type { HandleMentionJobData } from "../queue/queues.js";
 import { MENTION_SYSTEM_PROMPT } from "./prompts.js";
 

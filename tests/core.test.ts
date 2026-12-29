@@ -7,7 +7,7 @@ import {
 	isEmailAllowed,
 	isGithubUserAllowed,
 	verifySessionToken,
-} from "../src/admin/auth.js";
+} from "../src/domains/auth/index.js";
 import { verifyGithubSignature } from "../src/integrations/git/github.adapter.js";
 import { extractGithubIssueRefs, parseIssueSections } from "../src/integrations/issues/github.adapter.js";
 import { decryptSecret, encryptSecret, hashContent } from "../src/lib/crypto.js";
@@ -16,7 +16,7 @@ import {
 	formatGoogleChatPayload,
 	formatSlackPayload,
 	formatTelegramMessage,
-} from "../src/notify/formatters.js";
+} from "../src/domains/notifications/index.js";
 import { bundleChangedFiles } from "../src/review/bundler.js";
 import { buildReviewerUserPrompt, runReviewerOnBundle } from "../src/review/reviewer.js";
 import { filterDiffs, filterIgnoredFiles, matchesAnyGlob } from "../src/review/rule_gate.js";

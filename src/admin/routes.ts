@@ -1,63 +1,27 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { encryptSecret, hashContent } from "../lib/crypto.js";
 import { db } from "../db/index.js";
 import {
 	auditLogs,
 	kbChunks,
 	kbDocumentRepos,
 	kbDocuments,
-	notificationChannels,
 	prStates,
-	repoDependencies,
 	repos,
 	reviewFindings,
 } from "../db/schema.js";
+import { registerAuditRoutes } from "../domains/audit/index.js";
+import { requireAdminAuth } from "../domains/auth/index.js";
+import {
+	enqueueNotificationsForEvent,
+	registerNotificationRoutes,
+} from "../domains/notifications/index.js";
+import { registerRepoRoutes } from "../domains/repos/index.js";
 import { parseDocumentBuffer } from "../kb/parser.js";
 import { normalizeRepoIds } from "../kb/retriever.js";
-import { enqueueNotificationsForEvent, sendWebhookToChannel } from "../notify/sender.js";
+import { hashContent } from "../lib/crypto.js";
 import { getQueues } from "../queue/queues.js";
-import { requireAdminAuth } from "./auth.js";
-
-const createRepoSchema = z.object({
-	provider: z.enum(["github", "gitlab", "bitbucket"]).default("github"),
-	externalId: z.string().optional().default(""),
-	fullName: z.string().min(3),
-	installationId: z.string().nullable().optional(),
-	token: z.string().optional(),
-	watchedBranches: z.array(z.string()).default(["dev"]),
-	ignoredPaths: z.array(z.string()).default(["**/*.lock", "**/dist/**", "**/*.min.js"]),
-	policyInstructions: z.string().default(""),
-	requireLinkedIssue: z.boolean().default(true),
-	defaultModelProfile: z.enum(["fast", "deep"]).default("fast"),
-	isActive: z.boolean().default(true),
-});
-
-const patchRepoSchema = createRepoSchema.partial();
-
-const dependencySchema = z.object({
-	targetRepoId: z.string().uuid(),
-	relationship: z.string().min(1),
-	contractHint: z.string().default(""),
-});
-
-const createWebhookSchema = z.object({
-	repoId: z.string().uuid().nullable().optional(),
-	platform: z.enum(["slack", "telegram", "google_chat"]),
-	name: z.string().min(1),
-	config: z.record(z.unknown()),
-	events: z
-		.array(z.string())
-		.default([
-			"review.completed",
-			"blocker.detected",
-			"issue.missing",
-			"mention.replied",
-			"review.overridden",
-		]),
-	isActive: z.boolean().default(true),
-});
 
 const overrideSchema = z.object({
 	decision: z
@@ -72,135 +36,9 @@ export async function registerAdminRoutes(app: FastifyInstance): Promise<void> {
 	app.register(async function adminApiPlugin(instance) {
 		instance.addHook("preHandler", requireAdminAuth);
 
-		// ── Repos ────────────────────────────────────────────────────────────────
-		instance.get("/admin/api/repos", async () => {
-			const rows = await db.select().from(repos).orderBy(desc(repos.createdAt));
-			return rows.map(({ credentialsEnc, ...rest }) => ({
-				...rest,
-				hasCredentials: Boolean(credentialsEnc),
-			}));
-		});
-
-		instance.post("/admin/api/repos", async (request, reply) => {
-			const body = createRepoSchema.parse(request.body);
-			const [created] = await db
-				.insert(repos)
-				.values({
-					provider: body.provider,
-					externalId: body.externalId,
-					fullName: body.fullName,
-					installationId: body.installationId ?? null,
-					credentialsEnc: body.token ? encryptSecret(JSON.stringify({ token: body.token })) : null,
-					watchedBranches: body.watchedBranches,
-					ignoredPaths: body.ignoredPaths,
-					policyInstructions: body.policyInstructions,
-					requireLinkedIssue: body.requireLinkedIssue,
-					defaultModelProfile: body.defaultModelProfile,
-					isActive: body.isActive,
-				})
-				.returning();
-
-			await db.insert(auditLogs).values({
-				actor: request.adminUser?.email ?? "admin",
-				action: "repo.created",
-				repoId: created.id,
-				details: { fullName: created.fullName, provider: created.provider },
-			});
-
-			const { credentialsEnc, ...safe } = created;
-			return reply.code(201).send({ ...safe, hasCredentials: Boolean(credentialsEnc) });
-		});
-
-		instance.patch("/admin/api/repos/:id", async (request, reply) => {
-			const { id } = request.params as { id: string };
-			const body = patchRepoSchema.parse(request.body);
-			const update: Record<string, unknown> = { updatedAt: new Date() };
-			if (body.provider !== undefined) update.provider = body.provider;
-			if (body.externalId !== undefined) update.externalId = body.externalId;
-			if (body.fullName !== undefined) update.fullName = body.fullName;
-			if (body.installationId !== undefined) update.installationId = body.installationId;
-			if (body.token !== undefined) {
-				update.credentialsEnc = body.token
-					? encryptSecret(JSON.stringify({ token: body.token }))
-					: null;
-			}
-			if (body.watchedBranches !== undefined) update.watchedBranches = body.watchedBranches;
-			if (body.ignoredPaths !== undefined) update.ignoredPaths = body.ignoredPaths;
-			if (body.policyInstructions !== undefined)
-				update.policyInstructions = body.policyInstructions;
-			if (body.requireLinkedIssue !== undefined)
-				update.requireLinkedIssue = body.requireLinkedIssue;
-			if (body.defaultModelProfile !== undefined)
-				update.defaultModelProfile = body.defaultModelProfile;
-			if (body.isActive !== undefined) update.isActive = body.isActive;
-
-			const [updated] = await db.update(repos).set(update).where(eq(repos.id, id)).returning();
-			if (!updated) return reply.code(404).send({ error: "Repo not found" });
-
-			await db.insert(auditLogs).values({
-				actor: request.adminUser?.email ?? "admin",
-				action: "repo.updated",
-				repoId: updated.id,
-				details: { fields: Object.keys(body) },
-			});
-
-			const { credentialsEnc, ...safe } = updated;
-			return { ...safe, hasCredentials: Boolean(credentialsEnc) };
-		});
-
-		instance.delete("/admin/api/repos/:id", async (request, reply) => {
-			const { id } = request.params as { id: string };
-			const [deleted] = await db.delete(repos).where(eq(repos.id, id)).returning();
-			if (!deleted) return reply.code(404).send({ error: "Repo not found" });
-
-			await db.insert(auditLogs).values({
-				actor: request.adminUser?.email ?? "admin",
-				action: "repo.deleted",
-				details: { repoId: id, fullName: deleted.fullName },
-			});
-			return { ok: true };
-		});
-
-		// ── Cross-Repo Dependencies ──────────────────────────────────────────────
-		instance.get("/admin/api/repos/:id/dependencies", async (request) => {
-			const { id } = request.params as { id: string };
-			return db
-				.select({
-					id: repoDependencies.id,
-					sourceRepoId: repoDependencies.sourceRepoId,
-					targetRepoId: repoDependencies.targetRepoId,
-					targetFullName: repos.fullName,
-					relationship: repoDependencies.relationship,
-					contractHint: repoDependencies.contractHint,
-					createdAt: repoDependencies.createdAt,
-				})
-				.from(repoDependencies)
-				.innerJoin(repos, eq(repos.id, repoDependencies.targetRepoId))
-				.where(eq(repoDependencies.sourceRepoId, id));
-		});
-
-		instance.post("/admin/api/repos/:id/dependencies", async (request, reply) => {
-			const { id } = request.params as { id: string };
-			const body = dependencySchema.parse(request.body);
-			const [created] = await db
-				.insert(repoDependencies)
-				.values({
-					sourceRepoId: id,
-					targetRepoId: body.targetRepoId,
-					relationship: body.relationship,
-					contractHint: body.contractHint,
-				})
-				.returning();
-			return reply.code(201).send(created);
-		});
-
-		instance.delete("/admin/api/repos/:id/dependencies/:depId", async (request) => {
-			const { id, depId } = request.params as { id: string; depId: string };
-			await db
-				.delete(repoDependencies)
-				.where(and(eq(repoDependencies.id, depId), eq(repoDependencies.sourceRepoId, id)));
-			return { ok: true };
-		});
+		await registerRepoRoutes(instance);
+		await registerNotificationRoutes(instance);
+		await registerAuditRoutes(instance);
 
 		// ── Knowledge Base ───────────────────────────────────────────────────────
 		instance.get("/admin/api/kb", async () => {
@@ -464,94 +302,6 @@ export async function registerAdminRoutes(app: FastifyInstance): Promise<void> {
 			return { ...safe, repoIds: nextRepoIds };
 		});
 
-		// ── Outbound Webhooks ────────────────────────────────────────────────────
-		instance.get("/admin/api/webhooks", async () => {
-			const rows = await db
-				.select()
-				.from(notificationChannels)
-				.orderBy(desc(notificationChannels.createdAt));
-			return rows.map(({ configEnc: _enc, ...rest }) => rest);
-		});
-
-		instance.post("/admin/api/webhooks", async (request, reply) => {
-			const body = createWebhookSchema.parse(request.body);
-			const [created] = await db
-				.insert(notificationChannels)
-				.values({
-					repoId: body.repoId ?? null,
-					platform: body.platform,
-					name: body.name,
-					configEnc: encryptSecret(JSON.stringify(body.config)),
-					events: body.events,
-					isActive: body.isActive,
-				})
-				.returning();
-
-			await db.insert(auditLogs).values({
-				actor: request.adminUser?.email ?? "admin",
-				action: "webhook.channel_created",
-				repoId: created.repoId,
-				details: {
-					channelId: created.id,
-					platform: created.platform,
-					name: created.name,
-				},
-			});
-
-			const { configEnc: _enc, ...safe } = created;
-			return reply.code(201).send(safe);
-		});
-
-		instance.patch("/admin/api/webhooks/:id", async (request, reply) => {
-			const { id } = request.params as { id: string };
-			const body = createWebhookSchema.partial().parse(request.body);
-			const update: Record<string, unknown> = { updatedAt: new Date() };
-			if (body.name !== undefined) update.name = body.name;
-			if (body.events !== undefined) update.events = body.events;
-			if (body.isActive !== undefined) update.isActive = body.isActive;
-			if (body.repoId !== undefined) update.repoId = body.repoId;
-			if (body.config !== undefined) update.configEnc = encryptSecret(JSON.stringify(body.config));
-
-			const [updated] = await db
-				.update(notificationChannels)
-				.set(update)
-				.where(eq(notificationChannels.id, id))
-				.returning();
-			if (!updated) return reply.code(404).send({ error: "Webhook channel not found" });
-
-			const { configEnc: _enc, ...safe } = updated;
-			return safe;
-		});
-
-		instance.delete("/admin/api/webhooks/:id", async (request) => {
-			const { id } = request.params as { id: string };
-			await db.delete(notificationChannels).where(eq(notificationChannels.id, id));
-			return { ok: true };
-		});
-
-		instance.post("/admin/api/webhooks/:id/test", async (request, reply) => {
-			const { id } = request.params as { id: string };
-			try {
-				await sendWebhookToChannel(id, {
-					event: "webhook.test",
-					repo: "pr-review-bot/health-check",
-					pr_number: 0,
-					pr_url: "",
-					branch: "dev",
-					decision: "approved",
-					linked_issue: null,
-					blocker_count: 0,
-					summary: `Test notification sent by ${request.adminUser?.name ?? "Admin"}.`,
-					timestamp: new Date().toISOString(),
-				});
-				return { ok: true };
-			} catch (err) {
-				return reply.code(502).send({
-					error: err instanceof Error ? err.message : "Test ping failed",
-				});
-			}
-		});
-
 		// ── Pull Requests Monitor ────────────────────────────────────────────────
 		instance.get("/admin/api/prs", async () => {
 			const rows = await db
@@ -681,33 +431,6 @@ export async function registerAdminRoutes(app: FastifyInstance): Promise<void> {
 			}
 
 			return { ok: true, decision: nextDecision };
-		});
-
-		// ── Audit Logs ───────────────────────────────────────────────────────────
-		instance.get("/admin/api/audit", async (request) => {
-			const query = request.query as {
-				limit?: string;
-				offset?: string;
-				action?: string;
-			};
-			const limit = Math.min(Math.max(Number(query.limit ?? 50), 1), 200);
-			const offset = Math.max(Number(query.offset ?? 0), 0);
-
-			const whereClause = query.action ? eq(auditLogs.action, query.action) : undefined;
-			const items = await db
-				.select()
-				.from(auditLogs)
-				.where(whereClause)
-				.orderBy(desc(auditLogs.createdAt))
-				.limit(limit)
-				.offset(offset);
-
-			const [{ total }] = await db
-				.select({ total: sql<number>`count(*)::int` })
-				.from(auditLogs)
-				.where(whereClause);
-
-			return { items, total, limit, offset };
 		});
 	});
 }
