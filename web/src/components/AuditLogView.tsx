@@ -56,13 +56,13 @@ export function AuditLogView() {
 
 	const copyDetails = async () => {
 		if (!selected) return;
-		clearCopyTimer();
 		try {
 			await navigator.clipboard.writeText(JSON.stringify(selected.details, null, 2));
 			setCopyState("copied");
 		} catch {
 			setCopyState("error");
 		}
+		clearCopyTimer();
 		copyTimerRef.current = window.setTimeout(() => {
 			setCopyState("idle");
 			copyTimerRef.current = null;
