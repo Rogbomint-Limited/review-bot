@@ -193,7 +193,8 @@ export function AuditLogView() {
 									{selected.action}
 								</div>
 								<div className="tabular-nums mt-1 text-[12px] text-[#64748B] dark:text-[#94A3B8]">
-									{new Date(selected.createdAt).toLocaleString()} ({formatRelativeTime(selected.createdAt)})
+									{new Date(selected.createdAt).toLocaleString()} (
+									{formatRelativeTime(selected.createdAt)})
 								</div>
 							</div>
 							<button
