@@ -1,3 +1,4 @@
+import { getEnv } from "../../../config/env.js";
 import type { ReviewVerdict } from "../types/review.types.js";
 import type { VerifiedFinding } from "../validators/review.validator.js";
 
@@ -66,6 +67,7 @@ export function formatSummaryMarkdown(params: {
 	crossRepoNotes: string[];
 	linkedIssueIds: string[];
 	failedBundles?: number;
+	appName?: string;
 }): string {
 	const headingMap: Record<ReviewVerdict, string> = {
 		approved: "✅ **PR Review Verdict: Approved**",
@@ -112,6 +114,7 @@ export function formatSummaryMarkdown(params: {
 		parts.push(`### Cross-Repo Notes\n${params.crossRepoNotes.map((n) => `- ${n}`).join("\n")}`);
 	}
 
-	parts.push("---\n*Reviewed by PR Review Bot — human reviewers retain final merge authority.*");
+	const appName = params.appName?.trim() || getEnv().APP_NAME;
+	parts.push(`---\n*Reviewed by ${appName} — human reviewers retain final merge authority.*`);
 	return parts.join("\n\n");
 }

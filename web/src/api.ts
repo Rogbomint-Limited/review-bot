@@ -10,6 +10,7 @@ export interface AuthProviders {
 	oidc: boolean;
 	github: boolean;
 	tokenEnabled: boolean;
+	appName?: string;
 }
 
 export interface RepoItem {
