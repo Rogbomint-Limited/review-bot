@@ -23,10 +23,21 @@ describe("API server smoke tests", () => {
 		expect(res.json()).toMatchObject({ status: "ok", service: "pr-review-bot" });
 	});
 
-	it("returns auth providers config", async () => {
+	it("returns auth providers config with default and custom APP_NAME", async () => {
 		const res = await app.inject({ method: "GET", url: "/admin/api/auth/providers" });
 		expect(res.statusCode).toBe(200);
-		expect(res.json()).toMatchObject({ tokenEnabled: true });
+		expect(res.json()).toMatchObject({ tokenEnabled: true, appName: "PR Review Bot" });
+
+		process.env.APP_NAME = "Acme Review Bot";
+		resetEnvCache();
+		try {
+			const customRes = await app.inject({ method: "GET", url: "/admin/api/auth/providers" });
+			expect(customRes.statusCode).toBe(200);
+			expect(customRes.json()).toMatchObject({ tokenEnabled: true, appName: "Acme Review Bot" });
+		} finally {
+			delete process.env.APP_NAME;
+			resetEnvCache();
+		}
 	});
 
 	it("rejects unauthenticated requests to /admin/api/repos", async () => {

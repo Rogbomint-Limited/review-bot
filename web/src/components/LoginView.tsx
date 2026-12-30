@@ -3,9 +3,11 @@ import type { AuthProviders } from "../api";
 
 export function LoginView({
 	providers,
+	appName,
 	error,
 }: {
 	providers: AuthProviders | null;
+	appName: string;
 	error?: string | null;
 }) {
 	return (
@@ -17,7 +19,7 @@ export function LoginView({
 					</div>
 					<div>
 						<h1 className="text-[18px] font-semibold tracking-tight text-[#0F172A] dark:text-[#F1F5F9]">
-							PR Review Bot
+							{appName}
 						</h1>
 						<p className="text-[13px] text-[#475569] dark:text-[#94A3B8]">
 							Engineering Governance Control Plane
