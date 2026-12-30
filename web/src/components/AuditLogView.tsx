@@ -1,5 +1,5 @@
 import { Check, Copy, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { apiFetch, formatRelativeTime, type AuditLogItem } from "../api";
 
 export function AuditLogView() {
@@ -8,7 +8,15 @@ export function AuditLogView() {
 	const [loading, setLoading] = useState(true);
 	const [actionFilter, setActionFilter] = useState("");
 	const [selected, setSelected] = useState<AuditLogItem | null>(null);
-	const [copied, setCopied] = useState(false);
+	const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
+	const copyTimerRef = useRef<number | null>(null);
+
+	const clearCopyTimer = () => {
+		if (copyTimerRef.current !== null) {
+			window.clearTimeout(copyTimerRef.current);
+			copyTimerRef.current = null;
+		}
+	};
 
 	const load = async (action = actionFilter) => {
 		setLoading(true);
@@ -29,7 +37,12 @@ export function AuditLogView() {
 	}, []);
 
 	useEffect(() => {
-		setCopied(false);
+		return () => clearCopyTimer();
+	}, []);
+
+	useEffect(() => {
+		clearCopyTimer();
+		setCopyState("idle");
 	}, [selected?.id]);
 
 	useEffect(() => {
@@ -43,9 +56,17 @@ export function AuditLogView() {
 
 	const copyDetails = async () => {
 		if (!selected) return;
-		await navigator.clipboard.writeText(JSON.stringify(selected.details, null, 2));
-		setCopied(true);
-		window.setTimeout(() => setCopied(false), 1500);
+		clearCopyTimer();
+		try {
+			await navigator.clipboard.writeText(JSON.stringify(selected.details, null, 2));
+			setCopyState("copied");
+		} catch {
+			setCopyState("error");
+		}
+		copyTimerRef.current = window.setTimeout(() => {
+			setCopyState("idle");
+			copyTimerRef.current = null;
+		}, 1500);
 	};
 
 	return (
@@ -213,11 +234,13 @@ export function AuditLogView() {
 										onClick={() => void copyDetails()}
 										className="inline-flex items-center gap-1 rounded border border-[#E2E8F0] bg-white px-2 py-1 text-[11px] font-medium text-[#475569] hover:bg-[#F1F5F9] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#CBD5E1] dark:hover:bg-[#334155]"
 									>
-										{copied ? (
+										{copyState === "copied" ? (
 											<>
 												<Check className="h-3 w-3 text-[#059669]" />
 												Copied
 											</>
+										) : copyState === "error" ? (
+											<span className="text-[#DC2626] dark:text-[#F87171]">Copy failed</span>
 										) : (
 											<>
 												<Copy className="h-3 w-3" />
