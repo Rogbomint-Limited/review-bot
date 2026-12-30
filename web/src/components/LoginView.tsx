@@ -3,11 +3,11 @@ import type { AuthProviders } from "../api";
 
 export function LoginView({
 	providers,
-	appName = "PR Review Bot",
+	appName,
 	error,
 }: {
 	providers: AuthProviders | null;
-	appName?: string;
+	appName: string;
 	error?: string | null;
 }) {
 	return (

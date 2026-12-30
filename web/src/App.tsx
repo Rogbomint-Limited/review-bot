@@ -40,8 +40,10 @@ export default function App() {
 	const appName = providers?.appName?.trim() || "PR Review Bot";
 
 	useEffect(() => {
-		document.title = `${appName} — Control Plane`;
-	}, [appName]);
+		if (providers) {
+			document.title = `${appName} — Control Plane`;
+		}
+	}, [providers, appName]);
 
 	useEffect(() => {
 		document.documentElement.classList.toggle("dark", dark);
