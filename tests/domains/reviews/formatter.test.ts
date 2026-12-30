@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { formatFindingMarkdown } from "../../../src/domains/reviews/index.js";
+import {
+	formatFindingMarkdown,
+	formatSummaryMarkdown,
+} from "../../../src/domains/reviews/index.js";
 
 describe("finding markdown formatting", () => {
 	it("formats warnings as GitHub Alerts with humanized source, file:line, fix, and collapsed evidence", () => {
@@ -46,5 +49,28 @@ describe("finding markdown formatting", () => {
 		expect(md).toContain("> `src/auth.ts:42`");
 		expect(md).toContain("**Suggested fix:**\n```suggestion\nrequireAuth(req);\n```");
 		expect(md).not.toContain("<details>");
+	});
+
+	it("uses custom appName in summary footer and defaults to PR Review Bot", () => {
+		const defaultSummary = formatSummaryMarkdown({
+			verdict: "approved",
+			summaries: ["Looks good."],
+			implemented: [],
+			nonInlineFindings: [],
+			crossRepoNotes: [],
+			linkedIssueIds: [],
+		});
+		expect(defaultSummary).toContain("*Reviewed by PR Review Bot —");
+
+		const customSummary = formatSummaryMarkdown({
+			verdict: "approved",
+			summaries: ["Looks good."],
+			implemented: [],
+			nonInlineFindings: [],
+			crossRepoNotes: [],
+			linkedIssueIds: [],
+			appName: "Acme Review Bot",
+		});
+		expect(customSummary).toContain("*Reviewed by Acme Review Bot —");
 	});
 });

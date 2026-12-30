@@ -1,4 +1,5 @@
 import { eq, inArray } from "drizzle-orm";
+import { getEnv } from "../../../config/env.js";
 import { db } from "../../../db/index.js";
 import { GitHubAppAdapter } from "../../../integrations/git/github.adapter.js";
 import type {
@@ -92,7 +93,7 @@ export async function processReviewPrJob(
 				"⚠️ **PR Review Verdict: Requires Verification**",
 				"No linked issue reference (e.g. `Fixes #123` or `org/repo#123`) was found in the PR title, description, branch name, or recent comments.",
 				"Please link the relevant issue so requirements and acceptance criteria can be verified without guessing.",
-				"---\n*Reviewed by PR Review Bot — human reviewers retain final merge authority.*",
+				`---\n*Reviewed by ${getEnv().APP_NAME} — human reviewers retain final merge authority.*`,
 			].join("\n\n");
 
 			const { reviewId } = await gitProvider.publishReview(repo, pr.number, pr.headSha, {

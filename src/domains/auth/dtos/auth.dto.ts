@@ -4,6 +4,7 @@ export interface AuthProvidersDto {
 	oidc: boolean;
 	github: boolean;
 	tokenEnabled: boolean;
+	appName: string;
 }
 
 export interface AuthMeDto {

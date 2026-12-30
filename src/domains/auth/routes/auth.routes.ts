@@ -38,6 +38,7 @@ export async function registerAuthRoutes(app: FastifyInstance): Promise<void> {
 			oidc: hasOidcConfig(env),
 			github: hasGithubOAuthConfig(env),
 			tokenEnabled: Boolean(env.ADMIN_TOKEN),
+			appName: env.APP_NAME,
 		};
 	});
 

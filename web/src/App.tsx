@@ -37,6 +37,11 @@ export default function App() {
 	const [tab, setTab] = useState<Tab>(getInitialTab);
 	const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 	const [dark, setDark] = useState(() => localStorage.getItem("pr-bot-theme") === "dark");
+	const appName = providers?.appName?.trim() || "PR Review Bot";
+
+	useEffect(() => {
+		document.title = `${appName} — Control Plane`;
+	}, [appName]);
 
 	useEffect(() => {
 		document.documentElement.classList.toggle("dark", dark);
@@ -86,7 +91,7 @@ export default function App() {
 
 	if (!user) {
 		const err = new URLSearchParams(window.location.search).get("error");
-		return <LoginView providers={providers} error={err} />;
+		return <LoginView providers={providers} appName={appName} error={err} />;
 	}
 
 	const navItems: { id: Tab; label: string; icon: typeof GitPullRequest }[] = [
@@ -105,7 +110,7 @@ export default function App() {
 					<div className="flex h-7 w-7 items-center justify-center rounded-md bg-[#2563EB] text-white">
 						<GitPullRequest className="h-4 w-4" />
 					</div>
-					<span className="text-[14px] font-semibold tracking-tight">PR Review Bot</span>
+					<span className="text-[14px] font-semibold tracking-tight">{appName}</span>
 				</div>
 				<button
 					onClick={() => setMobileMenuOpen((v) => !v)}
@@ -135,7 +140,7 @@ export default function App() {
 						<div className="flex h-7 w-7 items-center justify-center rounded-md bg-[#2563EB] text-white">
 							<GitPullRequest className="h-4 w-4" />
 						</div>
-						<span className="text-[14px] font-semibold tracking-tight">PR Review Bot</span>
+						<span className="text-[14px] font-semibold tracking-tight">{appName}</span>
 					</div>
 					<button
 						onClick={() => setMobileMenuOpen(false)}
