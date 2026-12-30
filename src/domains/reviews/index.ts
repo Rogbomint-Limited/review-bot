@@ -16,7 +16,7 @@ export type {
 	RuleGateResult,
 	ValidHunkLines,
 } from "./types/review.types.js";
-export type { OverrideResponseDto, PrListItemDto } from "./dtos/review.dto.js";
+export type { OverrideResponseDto, PrListItemDto, ReviewRunDto } from "./dtos/review.dto.js";
 export {
 	findingSchema,
 	mentionResponseSchema,
@@ -40,6 +40,7 @@ export {
 } from "./services/prompts.js";
 export { processReviewPrJob } from "./services/review-pipeline.service.js";
 export {
+	buildReviewHistoryFromLogs,
 	enqueueManualRereview,
 	listPrReviews,
 	overridePrReview,

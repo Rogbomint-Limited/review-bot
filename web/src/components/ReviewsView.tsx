@@ -3,6 +3,36 @@ import { useEffect, useState } from "react";
 import { apiFetch, formatRelativeTime, type PrItem } from "../api";
 import { DecisionPill, SeverityPill } from "./StatusPill";
 
+function ModelProfileBadges({
+	profiles,
+	latest,
+}: {
+	profiles?: ("fast" | "deep")[];
+	latest: "fast" | "deep" | null;
+}) {
+	const list = profiles && profiles.length > 0 ? profiles : latest ? [latest] : [];
+	if (list.length === 0) {
+		return <span className="font-mono text-[12px] text-[#64748B]">—</span>;
+	}
+	return (
+		<div className="flex flex-wrap items-center gap-1">
+			{list.map((profile) => (
+				<span
+					key={profile}
+					title={latest === profile && list.length > 1 ? `Latest run: ${profile}` : undefined}
+					className={`inline-flex rounded border px-1.5 py-0.5 font-mono text-[11px] font-medium ${
+						profile === "deep"
+							? "border-[#93C5FD] bg-[#DBEAFE] text-[#1E40AF] dark:border-[#3B82F6] dark:bg-[#1E3A8A]/60 dark:text-[#BFDBFE]"
+							: "border-[#E2E8F0] bg-[#F1F5F9] text-[#475569] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#CBD5E1]"
+					}`}
+				>
+					{profile}
+				</span>
+			))}
+		</div>
+	);
+}
+
 export function ReviewsView() {
 	const [prs, setPrs] = useState<PrItem[]>([]);
 	const [loading, setLoading] = useState(true);
@@ -247,19 +277,7 @@ export function ReviewsView() {
 										<DecisionPill decision={pr.latestDecision} />
 									</td>
 									<td className="px-4 py-3">
-										{pr.modelProfile ? (
-											<span
-												className={`inline-flex rounded border px-1.5 py-0.5 font-mono text-[11px] font-medium ${
-													pr.modelProfile === "deep"
-														? "border-[#93C5FD] bg-[#DBEAFE] text-[#1E40AF] dark:border-[#3B82F6] dark:bg-[#1E3A8A]/60 dark:text-[#BFDBFE]"
-														: "border-[#E2E8F0] bg-[#F1F5F9] text-[#475569] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#CBD5E1]"
-												}`}
-											>
-												{pr.modelProfile}
-											</span>
-										) : (
-											<span className="font-mono text-[12px] text-[#64748B]">—</span>
-										)}
+										<ModelProfileBadges profiles={pr.modelProfilesUsed} latest={pr.modelProfile} />
 									</td>
 									<td className="tabular-nums px-4 py-3 font-medium">
 										<span
@@ -328,17 +346,10 @@ export function ReviewsView() {
 								</h2>
 								<div className="mt-2 flex flex-wrap items-center gap-2">
 									<DecisionPill decision={selected.latestDecision} />
-									{selected.modelProfile && (
-										<span
-											className={`inline-flex rounded border px-1.5 py-0.5 font-mono text-[11px] font-medium ${
-												selected.modelProfile === "deep"
-													? "border-[#93C5FD] bg-[#DBEAFE] text-[#1E40AF] dark:border-[#3B82F6] dark:bg-[#1E3A8A]/60 dark:text-[#BFDBFE]"
-													: "border-[#E2E8F0] bg-[#F1F5F9] text-[#475569] dark:border-[#334155] dark:bg-[#1E293B] dark:text-[#CBD5E1]"
-											}`}
-										>
-											{selected.modelProfile}
-										</span>
-									)}
+									<ModelProfileBadges
+										profiles={selected.modelProfilesUsed}
+										latest={selected.modelProfile}
+									/>
 									<span className="font-mono text-[12px] text-[#64748B]">
 										SHA: {(selected.lastReviewedSha || selected.headSha).slice(0, 7)}
 									</span>
@@ -378,6 +389,53 @@ export function ReviewsView() {
 								placeholder="Optional override reason (recorded in audit log)"
 								className="w-full rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-[12px] text-[#0F172A] focus:border-[#2563EB] focus:outline-none dark:border-[#334155] dark:bg-[#0F172A] dark:text-[#F1F5F9]"
 							/>
+
+							{selected.reviewRuns && selected.reviewRuns.length > 0 && (
+								<div>
+									<h3 className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-[#475569] dark:text-[#94A3B8]">
+										Review History ({selected.reviewRuns.length})
+									</h3>
+									<div className="space-y-1.5">
+										{selected.reviewRuns.map((run, idx) => (
+											<div
+												key={`${run.headSha ?? "run"}-${run.createdAt}-${idx}`}
+												className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-[12px] dark:border-[#1E293B] dark:bg-[#0F172A]"
+											>
+												<div className="flex flex-wrap items-center gap-1.5">
+													<ModelProfileBadges
+														profiles={run.modelProfile ? [run.modelProfile] : []}
+														latest={run.modelProfile}
+													/>
+													<span className="font-mono text-[11px] text-[#475569] dark:text-[#94A3B8]">
+														{run.isDelta ? "delta" : "full"}
+													</span>
+													{run.headSha && (
+														<span className="font-mono text-[11px] text-[#64748B]">
+															· {run.headSha.slice(0, 7)}
+														</span>
+													)}
+													{run.verdict && (
+														<span className="text-[11px] text-[#475569] dark:text-[#94A3B8]">
+															· {run.verdict.replace(/_/g, " ")}
+														</span>
+													)}
+												</div>
+												<div className="tabular-nums flex items-center gap-2 text-[11px] text-[#64748B]">
+													{run.totalInputTokens !== null && run.totalOutputTokens !== null && (
+														<span>
+															{run.totalInputTokens.toLocaleString()} in /{" "}
+															{run.totalOutputTokens.toLocaleString()} out
+														</span>
+													)}
+													<span title={new Date(run.createdAt).toLocaleString()}>
+														{formatRelativeTime(run.createdAt)}
+													</span>
+												</div>
+											</div>
+										))}
+									</div>
+								</div>
+							)}
 
 							{selected.linkedIssues.length > 0 && (
 								<div>

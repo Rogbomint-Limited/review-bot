@@ -1,5 +1,18 @@
 import type { PrStateRow, ReviewFindingRow } from "../schema.js";
 
+export interface ReviewRunDto {
+	headSha: string | null;
+	isDelta: boolean;
+	modelProfile: "fast" | "deep" | null;
+	verdict: string | null;
+	bundleCount: number | null;
+	failedBundles: number | null;
+	blockerCount: number | null;
+	totalInputTokens: number | null;
+	totalOutputTokens: number | null;
+	createdAt: Date;
+}
+
 export interface PrListItemDto {
 	id: string;
 	repoId: string;
@@ -15,6 +28,8 @@ export interface PrListItemDto {
 	latestDecision: PrStateRow["latestDecision"];
 	ciState: string | null;
 	modelProfile: PrStateRow["modelProfile"];
+	modelProfilesUsed: ("fast" | "deep")[];
+	reviewRuns: ReviewRunDto[];
 	summaryMd: string;
 	updatedAt: Date;
 	openBlockers: number;

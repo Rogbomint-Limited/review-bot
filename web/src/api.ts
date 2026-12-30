@@ -79,6 +79,19 @@ export interface ReviewFindingItem {
 	updatedAt: string;
 }
 
+export interface ReviewRunItem {
+	headSha: string | null;
+	isDelta: boolean;
+	modelProfile: "fast" | "deep" | null;
+	verdict: string | null;
+	bundleCount: number | null;
+	failedBundles: number | null;
+	blockerCount: number | null;
+	totalInputTokens: number | null;
+	totalOutputTokens: number | null;
+	createdAt: string;
+}
+
 export interface PrItem {
 	id: string;
 	repoId: string;
@@ -99,6 +112,8 @@ export interface PrItem {
 	latestDecision: "approved" | "changes_requested" | "requires_verification" | "overridden";
 	ciState: string | null;
 	modelProfile: "fast" | "deep" | null;
+	modelProfilesUsed?: ("fast" | "deep")[];
+	reviewRuns?: ReviewRunItem[];
 	summaryMd: string;
 	openBlockers: number;
 	findings: ReviewFindingItem[];
