@@ -1,7 +1,7 @@
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../../../db/index.js";
 import type { AuditLogListDto } from "../dtos/audit.dto.js";
-import { auditLogs } from "../schema.js";
+import { auditLogs, type AuditLogRow } from "../schema.js";
 import type { RecordAuditEventInput } from "../types/audit.types.js";
 import type { ListAuditQuery } from "../validators/audit.validator.js";
 
@@ -13,6 +13,17 @@ export async function recordAuditEvent(input: RecordAuditEventInput): Promise<vo
 		prNumber: input.prNumber ?? null,
 		details: input.details ?? {},
 	});
+}
+
+export async function listPublishedReviewLogs(repoIds: string[]): Promise<AuditLogRow[]> {
+	const uniqueRepoIds = [...new Set(repoIds.filter(Boolean))];
+	if (uniqueRepoIds.length === 0) return [];
+	return db
+		.select()
+		.from(auditLogs)
+		.where(and(eq(auditLogs.action, "review.published"), inArray(auditLogs.repoId, uniqueRepoIds)))
+		.orderBy(desc(auditLogs.createdAt))
+		.limit(1000);
 }
 
 export async function listAuditLogs(query: ListAuditQuery): Promise<AuditLogListDto> {
