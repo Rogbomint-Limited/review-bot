@@ -1,4 +1,5 @@
 import { getEnv } from "../../config/env.js";
+import { logger } from "../../lib/logger.js";
 import type { LlmPort, LlmRequest, LlmResponse } from "./types.js";
 
 export class TieredLlmAdapter implements LlmPort {
@@ -83,8 +84,10 @@ export class TieredLlmAdapter implements LlmPort {
 				{ role: "user", content: req.userPrompt },
 			],
 		};
-		if (req.profile === "deep" && env.LLM_DEEP_REASONING_EFFORT) {
-			openaiBody.reasoning_effort = env.LLM_DEEP_REASONING_EFFORT;
+		const reasoningEffort =
+			req.profile === "deep" ? env.LLM_DEEP_REASONING_EFFORT : env.LLM_FAST_REASONING_EFFORT;
+		if (reasoningEffort) {
+			openaiBody.reasoning_effort = reasoningEffort;
 		}
 
 		const response = await this.fetchImpl(`${baseUrl}/chat/completions`, {
@@ -102,17 +105,42 @@ export class TieredLlmAdapter implements LlmPort {
 		}
 
 		const data = (await response.json()) as {
-			choices: { message?: { content?: string }; finish_reason?: string }[];
+			choices: { message?: { content?: string | null }; finish_reason?: string }[];
 			model: string;
-			usage?: { prompt_tokens?: number; completion_tokens?: number };
+			usage?: {
+				prompt_tokens?: number;
+				completion_tokens?: number;
+				completion_tokens_details?: { reasoning_tokens?: number };
+			};
 		};
 
+		const rawContent = data.choices[0]?.message?.content;
+		const finishReason = data.choices[0]?.finish_reason;
+		const outputTokens = data.usage?.completion_tokens ?? 0;
+		const reasoningTokens = data.usage?.completion_tokens_details?.reasoning_tokens;
+		const contentEmpty = typeof rawContent !== "string" || rawContent.trim().length === 0;
+
+		if (contentEmpty && (finishReason === "length" || finishReason === "max_tokens")) {
+			logger.warn(
+				{
+					model: data.model ?? model,
+					profile: req.profile,
+					finishReason,
+					outputTokens,
+					...(reasoningTokens !== undefined ? { reasoningTokens } : {}),
+					contentEmpty: true,
+				},
+				"LLM returned empty content after hitting output token limit",
+			);
+		}
+
 		return {
-			text: data.choices[0]?.message?.content ?? "{}",
+			text: rawContent ?? "{}",
 			model: data.model ?? model,
 			inputTokens: data.usage?.prompt_tokens ?? 0,
-			outputTokens: data.usage?.completion_tokens ?? 0,
-			finishReason: data.choices[0]?.finish_reason,
+			outputTokens,
+			...(reasoningTokens !== undefined ? { reasoningTokens } : {}),
+			finishReason,
 		};
 	}
 }

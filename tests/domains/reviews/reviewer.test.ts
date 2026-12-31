@@ -274,4 +274,110 @@ describe("reviewer service", () => {
 			/truncated/i,
 		);
 	});
+
+	it("allows truncation retry maxTokens above 4096 up to 8192", async () => {
+		const origFastMax = process.env.LLM_FAST_MAX_OUTPUT_TOKENS;
+		process.env.LLM_FAST_MAX_OUTPUT_TOKENS = "3000";
+		const { resetEnvCache } = await import("../../../src/config/env.js");
+		resetEnvCache();
+
+		try {
+			const capturedMaxTokens: (number | undefined)[] = [];
+			let calls = 0;
+			const llm = {
+				completeJson: async (req: { maxTokens?: number }) => {
+					capturedMaxTokens.push(req.maxTokens);
+					calls++;
+					if (calls === 1) {
+						return {
+							text: "{}",
+							model: "anthropic/claude-haiku-5.5",
+							inputTokens: 1000,
+							outputTokens: 3000,
+							finishReason: "length",
+						};
+					}
+					return {
+						text: JSON.stringify({
+							verdict: "approved",
+							summary_md: "Ok.",
+							implemented_correctly: [],
+							findings: [],
+							resolved_finding_ids: [],
+							cross_repo_notes: [],
+						}),
+						model: "anthropic/claude-haiku-5.5",
+						inputTokens: 1000,
+						outputTokens: 200,
+						finishReason: "stop",
+					};
+				},
+			};
+
+			const res = await runReviewerOnBundle({
+				repo: {
+					id: "r1",
+					provider: "github",
+					fullName: "org/app",
+					installationId: "1",
+					credentialsEnc: null,
+					watchedBranches: ["dev"],
+					ignoredPaths: [],
+					policyInstructions: "",
+					requireLinkedIssue: false,
+					defaultModelProfile: "fast",
+				},
+				pr: {
+					provider: "github",
+					repoFullName: "org/app",
+					number: 1,
+					title: "Infra",
+					body: "",
+					author: "dev",
+					sourceBranch: "feat/1",
+					targetBranch: "dev",
+					baseSha: "a",
+					headSha: "b",
+					isDraft: false,
+					url: "https://github.com/org/app/pull/1",
+				},
+				bundle: {
+					id: "bundle-1",
+					label: "infra",
+					files: [
+						{
+							path: "roles/main.yml",
+							status: "modified",
+							patch: "@@ -1 +1 @@\n+x",
+							additions: 1,
+							deletions: 0,
+						},
+					],
+					estimatedTokens: 50,
+					isHighRisk: false,
+				},
+				context: {
+					linkedIssues: [],
+					kbChunks: [],
+					policyInstructions: "",
+					priorFindings: [],
+					crossRepoHints: [],
+					ciStatus: { state: "success", checks: [] },
+				},
+				isDelta: false,
+				llm,
+			});
+
+			expect(calls).toBe(2);
+			expect(capturedMaxTokens).toEqual([undefined, 6000]);
+			expect(res.output.verdict).toBe("approved");
+		} finally {
+			if (origFastMax === undefined) {
+				delete process.env.LLM_FAST_MAX_OUTPUT_TOKENS;
+			} else {
+				process.env.LLM_FAST_MAX_OUTPUT_TOKENS = origFastMax;
+			}
+			resetEnvCache();
+		}
+	});
 });
