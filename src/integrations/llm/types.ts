@@ -13,6 +13,7 @@ export interface LlmResponse {
 	model: string;
 	inputTokens: number;
 	outputTokens: number;
+	reasoningTokens?: number;
 	finishReason?: string;
 }
 

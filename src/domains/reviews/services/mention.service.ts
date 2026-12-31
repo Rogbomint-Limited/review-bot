@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import { getEnv } from "../../../config/env.js";
 import { db } from "../../../db/index.js";
 import { GitHubAppAdapter } from "../../../integrations/git/github.adapter.js";
 import type { GitProvider, RepoConfig } from "../../../integrations/git/types.js";
@@ -100,26 +101,53 @@ export async function processHandleMentionJob(
 		2,
 	);
 
-	const res = await llm.completeJson({
-		profile: "fast",
-		systemPrompt: MENTION_SYSTEM_PROMPT,
-		userPrompt,
-		maxTokens: 800,
-		temperature: 0.1,
-	});
+	const env = getEnv();
+	const baseMaxTokens = env.LLM_FAST_MAX_OUTPUT_TOKENS;
+	let nextMaxTokens: number | undefined;
+	let fastInputTokens = 0;
+	let fastOutputTokens = 0;
+	let res = null;
 
-	if (res.finishReason === "length" || res.finishReason === "max_tokens") {
-		logger.warn(
-			{
-				repo: repo.fullName,
-				prNumber: data.prNumber,
-				commentId: data.commentId,
-				model: res.model,
-				finishReason: res.finishReason,
-				outputTokens: res.outputTokens,
-			},
-			"Mention LLM output truncated due to token limit",
-		);
+	for (let attempt = 0; attempt < 2; attempt++) {
+		res = await llm.completeJson({
+			profile: "fast",
+			systemPrompt: MENTION_SYSTEM_PROMPT,
+			userPrompt,
+			temperature: 0.1,
+			...(nextMaxTokens !== undefined ? { maxTokens: nextMaxTokens } : {}),
+		});
+		fastInputTokens += res.inputTokens;
+		fastOutputTokens += res.outputTokens;
+
+		if (res.finishReason === "length" || res.finishReason === "max_tokens") {
+			const retryMaxTokens = Math.min(8192, baseMaxTokens * 2);
+			logger.warn(
+				{
+					repo: repo.fullName,
+					prNumber: data.prNumber,
+					commentId: data.commentId,
+					model: res.model,
+					finishReason: res.finishReason,
+					attempt,
+					outputTokens: res.outputTokens,
+					...(res.reasoningTokens !== undefined ? { reasoningTokens: res.reasoningTokens } : {}),
+					retryMaxTokens: attempt === 0 ? retryMaxTokens : undefined,
+				},
+				"Mention LLM output truncated due to token limit",
+			);
+			if (attempt === 0) {
+				nextMaxTokens = retryMaxTokens;
+				continue;
+			}
+			throw new Error(
+				`Mention LLM output truncated (finishReason=${res.finishReason}, model=${res.model})`,
+			);
+		}
+		break;
+	}
+
+	if (!res) {
+		throw new Error("Unreachable");
 	}
 
 	const parsed = mentionResponseSchema.parse(JSON.parse(extractJsonObject(res.text)));
@@ -141,8 +169,8 @@ export async function processHandleMentionJob(
 	}
 
 	const tokenUsage = {
-		fastInputTokens: res.inputTokens,
-		fastOutputTokens: res.outputTokens,
+		fastInputTokens,
+		fastOutputTokens,
 	};
 	logger.info(
 		{
