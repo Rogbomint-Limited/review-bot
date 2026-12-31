@@ -65,6 +65,10 @@ const envSchema = z.object({
 	LLM_FAST_API_KEY: z.string().optional().default(""),
 	LLM_FAST_MODEL: z.string().default("gpt-4o-mini"),
 	LLM_FAST_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().default(1200),
+	LLM_FAST_REASONING_EFFORT: z
+		.enum(["", "none", "minimal", "low", "medium", "high"])
+		.optional()
+		.default(""),
 
 	LLM_DEEP_PROVIDER: z.enum(["openai", "anthropic"]).default("openai"),
 	LLM_DEEP_BASE_URL: z.string().default("https://api.openai.com/v1"),

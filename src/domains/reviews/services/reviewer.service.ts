@@ -257,7 +257,7 @@ export async function runReviewerOnBundle(params: {
 			recordUsage(p, res.inputTokens, res.outputTokens);
 
 			if (isTruncatedFinishReason(res.finishReason)) {
-				const retryMaxTokens = Math.min(4096, baseMaxTokens * 2);
+				const retryMaxTokens = Math.min(8192, baseMaxTokens * 2);
 				logger.warn(
 					{
 						model: res.model,
@@ -265,6 +265,7 @@ export async function runReviewerOnBundle(params: {
 						finishReason: res.finishReason,
 						attempt,
 						outputTokens: res.outputTokens,
+						...(res.reasoningTokens !== undefined ? { reasoningTokens: res.reasoningTokens } : {}),
 						retryMaxTokens: attempt === 0 ? retryMaxTokens : undefined,
 					},
 					"Reviewer LLM output truncated due to token limit",
